@@ -1,0 +1,23 @@
+# Build settings for AWS Amplify Hosting (Next.js SSR)
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        # Next.js 16 needs Node.js 20.9 or later
+        - nvm install 22
+        - nvm use 22
+        - npm ci
+    build:
+      commands:
+        # Make the Supabase settings from the Amplify console visible to the server runtime as well
+        - env | grep -E '^NEXT_PUBLIC_SUPABASE_' >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*

@@ -64,9 +64,16 @@ npm run lint       # ESLint
 npm run typecheck  # TypeScript
 ```
 
-## Deploying
+## Deploying to AWS Amplify
 
-Import the repository into [Vercel](https://vercel.com), add the two environment variables, and add your Vercel URL to Supabase's *Site URL* and *Redirect URLs*.
+The repository includes an [`amplify.yml`](amplify.yml) with the build settings (Node.js 22, Next.js SSR output).
+
+1. In the AWS console, open **Amplify → Create new app → GitHub** and pick this repository and the `main` branch.
+2. Under **Environment variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. Deploy. Every push to `main` deploys again automatically.
+4. In Supabase, under *Authentication → URL Configuration*, set the *Site URL* to your Amplify URL (`https://main.<app-id>.amplifyapp.com`) and add it to *Redirect URLs*.
+
+> Amplify sends each page when it's complete instead of streaming it, so the sections of a page appear together rather than one by one. Everything else works the same.
 
 ## Project structure
 
