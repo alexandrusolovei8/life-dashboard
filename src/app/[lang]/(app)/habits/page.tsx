@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Archive, Plus } from "lucide-react";
+import { Archive, Plus, Trash2 } from "lucide-react";
 import { HabitStrip } from "@/components/habit-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { Empty, PageHeader, Skeleton } from "@/components/ui";
@@ -8,7 +8,7 @@ import { fill } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
 import { getHabitsWithStats } from "@/lib/habits";
 import { getSession } from "@/lib/session";
-import { archiveHabit, createHabit } from "./actions";
+import { archiveHabit, createHabit, deleteHabit } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getDictionary()).habits.title };
@@ -82,6 +82,16 @@ async function HabitList() {
               <form action={archiveHabit.bind(null, habit.id)}>
                 <button type="submit" className="btn-quiet" aria-label={`${t.archive}: ${habit.name}`} title={t.archive}>
                   <Archive aria-hidden size={16} />
+                </button>
+              </form>
+              <form action={deleteHabit.bind(null, habit.id)}>
+                <button
+                  type="submit"
+                  className="btn-quiet"
+                  aria-label={`${dict.common.delete}: ${habit.name}`}
+                  title={dict.common.delete}
+                >
+                  <Trash2 aria-hidden size={16} />
                 </button>
               </form>
             </div>

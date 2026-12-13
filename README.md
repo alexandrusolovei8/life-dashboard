@@ -2,6 +2,8 @@
 
 A personal dashboard for the everyday admin of life: **tasks**, **multi-currency expenses**, **habits with streaks** and **goals broken into milestones**, all on one "Today" screen. Bilingual (Spanish / English), works on mobile, and syncs across devices.
 
+**Live demo:** [life-dashboard-2k0lsd.amplify.app](https://life-dashboard-2k0lsd.amplify.app) (create an account to try it)
+
 ![Today screen](docs/overview.png)
 
 | Habits | Expenses | Mobile |

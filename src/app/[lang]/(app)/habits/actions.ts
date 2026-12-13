@@ -35,3 +35,10 @@ export async function archiveHabit(habitId: string) {
   await supabase.from("habits").update({ archived: true }).eq("id", habitId);
   refresh();
 }
+
+/** Delete a habit and all its check-ins. */
+export async function deleteHabit(habitId: string) {
+  const { supabase } = await requireUser();
+  await supabase.from("habits").delete().eq("id", habitId);
+  refresh();
+}
