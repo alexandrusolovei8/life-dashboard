@@ -48,7 +48,7 @@ const es = {
     tasksTodayEmpty: "Nada urgente para hoy. Añade una tarea con fecha para verla aquí.",
     overdue: "Atrasadas: {n}",
     spentThisMonth: "Gastado este mes",
-    expensesCount: "{n} gastos registrados",
+    expensesCount: "{n} gasto registrado|{n} gastos registrados",
     habitsToday: "Hábitos de hoy",
     habitsEmpty: "Crea un hábito para empezar a sumar días.",
     goalsTitle: "Metas en marcha",
@@ -89,6 +89,8 @@ const es = {
       shopping: "Compras",
       other: "Otros",
     } as Record<string, string>,
+    newExpense: "Nuevo gasto",
+    columns: { category: "Categoría", share: "Porcentaje", amount: "Importe" },
     thisMonth: "Este mes",
     byCategory: "Por categoría",
     byCategoryEmpty: "Cuando registres gastos verás aquí en qué se va el dinero.",
@@ -103,7 +105,7 @@ const es = {
     title: "Hábitos",
     placeholder: "Estudiar chino 20 minutos",
     weeklyTarget: "Días por semana",
-    streak: "{n} días seguidos",
+    streak: "{n} día seguido|{n} días seguidos",
     best: "Mejor racha: {n}",
     thisWeek: "{done} de {target} esta semana",
     empty: "Aún no tienes hábitos. Crea uno y marca cada día que lo cumplas.",
@@ -119,9 +121,10 @@ const es = {
     addMilestone: "Añadir hito",
     progress: "{done} de {total} hitos",
     noMilestones: "Divide esta meta en hitos para ver tu progreso.",
-    daysLeft: "Quedan {n} días",
+    daysLeft: "Queda {n} día|Quedan {n} días",
     dueToday: "Es hoy",
-    overdueBy: "Pasada por {n} días",
+    completed: "Completada",
+    overdueBy: "Pasada por {n} día|Pasada por {n} días",
     empty: "Aún no tienes metas. Crea una y divídela en pasos pequeños.",
   },
   settings: {
@@ -186,7 +189,7 @@ const en: Dictionary = {
     tasksTodayEmpty: "Nothing due today. Give a task a date to see it here.",
     overdue: "Overdue: {n}",
     spentThisMonth: "Spent this month",
-    expensesCount: "{n} expenses logged",
+    expensesCount: "{n} expense logged|{n} expenses logged",
     habitsToday: "Today's habits",
     habitsEmpty: "Create a habit to start counting days.",
     goalsTitle: "Goals in progress",
@@ -227,6 +230,8 @@ const en: Dictionary = {
       shopping: "Shopping",
       other: "Other",
     },
+    newExpense: "New expense",
+    columns: { category: "Category", share: "Share", amount: "Amount" },
     thisMonth: "This month",
     byCategory: "By category",
     byCategoryEmpty: "Once you log expenses you'll see where the money goes.",
@@ -257,9 +262,10 @@ const en: Dictionary = {
     addMilestone: "Add milestone",
     progress: "{done} of {total} milestones",
     noMilestones: "Break this goal into milestones to track progress.",
-    daysLeft: "{n} days left",
+    daysLeft: "{n} day left|{n} days left",
     dueToday: "Due today",
-    overdueBy: "{n} days overdue",
+    completed: "Completed",
+    overdueBy: "{n} day overdue|{n} days overdue",
     empty: "No goals yet. Create one and break it into small steps.",
   },
   settings: {
@@ -281,7 +287,14 @@ export function hasLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
 
-/** Replace {placeholders} in a string. */
+/**
+ * Replace {placeholders} in a string. A template written as "one|other"
+ * picks the singular form when values.n is 1 (enough for Spanish and English).
+ */
 export function fill(template: string, values: Record<string, string | number>): string {
+  if (template.includes("|")) {
+    const [one, other] = template.split("|");
+    template = Number(values.n) === 1 ? one : other;
+  }
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? `{${key}}`));
 }

@@ -139,7 +139,7 @@ async function MonthSpending() {
         <p className="text-sm text-ink-soft">{fill(dict.overview.expensesCount, { n: summary.count })}</p>
       </div>
       {summary.categories.length > 0 && (
-        <CategoryBars data={summary.categories} labels={dict.expenses.categories} currency={baseCurrency} intl={intl} limit={4} />
+        <CategoryBars data={summary.categories} labels={dict.expenses.categories} columns={dict.expenses.columns} currency={baseCurrency} intl={intl} limit={4} />
       )}
     </div>
   );
@@ -147,18 +147,26 @@ async function MonthSpending() {
 
 async function GoalsSummary() {
   const [dict, { supabase, today }] = await Promise.all([getDictionary(), getSession()]);
-  const goals = (await getGoalsWithMilestones(supabase)).filter((g) => g.total === 0 || g.done < g.total).slice(0, 4);
+  // Unfinished goals first; completed ones stay visible after them
+  const all = await getGoalsWithMilestones(supabase);
+  const isComplete = (g: (typeof all)[number]) => g.total > 0 && g.done === g.total;
+  const goals = [...all.filter((g) => !isComplete(g)), ...all.filter(isComplete)].slice(0, 4);
   if (!goals.length) return <Empty>{dict.overview.goalsEmpty}</Empty>;
 
   return (
     <ul className="flex flex-col gap-4">
       {goals.map((g) => {
-        const due = countdown(g.target_date, today, dict.goals);
+        const complete = isComplete(g);
+        const due = complete ? { text: dict.goals.completed, overdue: false } : countdown(g.target_date, today, dict.goals);
         return (
           <li key={g.id} className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-medium">{g.title}</p>
-              {due && <p className={`shrink-0 text-xs font-semibold ${due.overdue ? "text-cinnabar" : "text-ink-soft"}`}>{due.text}</p>}
+              {due && (
+                <p className={`shrink-0 text-xs font-semibold ${due.overdue ? "text-cinnabar" : complete ? "text-jade" : "text-ink-soft"}`}>
+                  {due.text}
+                </p>
+              )}
             </div>
             <Progress value={g.progress} label={g.title} />
             <p className="num text-xs text-ink-soft">{fill(dict.goals.progress, { done: g.done, total: g.total })}</p>

@@ -7,12 +7,14 @@ import { formatMoney } from "@/lib/currency";
 export function CategoryBars({
   data,
   labels,
+  columns,
   currency,
   intl,
   limit,
 }: {
   data: { category: string; amount: number }[];
   labels: Record<string, string>;
+  columns: { category: string; share: string; amount: string };
   currency: string;
   intl: string;
   limit?: number;
@@ -26,9 +28,9 @@ export function CategoryBars({
     <table className="w-full border-separate border-spacing-y-2 text-sm">
       <thead className="sr-only">
         <tr>
-          <th scope="col">Category</th>
-          <th scope="col">Share</th>
-          <th scope="col">Amount</th>
+          <th scope="col">{columns.category}</th>
+          <th scope="col">{columns.share}</th>
+          <th scope="col">{columns.amount}</th>
         </tr>
       </thead>
       <tbody>

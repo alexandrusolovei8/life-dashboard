@@ -70,3 +70,17 @@ describe("currency", () => {
     expect(() => rateToBase({ EUR: 1 }, "XXX")).toThrow();
   });
 });
+
+import { fill } from "../../i18n/dictionaries";
+
+describe("fill", () => {
+  it("replaces placeholders", () => {
+    expect(fill("{done} de {total}", { done: 1, total: 3 })).toBe("1 de 3");
+  });
+
+  it("picks singular or plural", () => {
+    expect(fill("{n} gasto|{n} gastos", { n: 1 })).toBe("1 gasto");
+    expect(fill("{n} gasto|{n} gastos", { n: 0 })).toBe("0 gastos");
+    expect(fill("{n} gasto|{n} gastos", { n: 5 })).toBe("5 gastos");
+  });
+});

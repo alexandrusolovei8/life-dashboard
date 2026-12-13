@@ -64,7 +64,7 @@ async function Expenses() {
           </p>
         </Panel>
 
-        <Panel title={dict.common.add}>
+        <Panel title={t.newExpense}>
           <form action={createExpense} className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">{t.description}</span>
@@ -112,7 +112,7 @@ async function Expenses() {
       <div className="flex flex-col gap-6">
         <Panel title={t.byCategory}>
           {summary.categories.length ? (
-            <CategoryBars data={summary.categories} labels={t.categories} currency={baseCurrency} intl={intl} />
+            <CategoryBars data={summary.categories} labels={t.categories} columns={t.columns} currency={baseCurrency} intl={intl} />
           ) : (
             <Empty>{t.byCategoryEmpty}</Empty>
           )}

@@ -19,7 +19,7 @@ export function Nav({ locale, labels }: { locale: string; labels: Labels }) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {items.map(({ key, href, Icon }) => {
         const target = `/${locale}${href}`;
         const active = href === "" ? pathname === target : pathname.startsWith(target);
