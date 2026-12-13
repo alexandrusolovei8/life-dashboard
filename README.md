@@ -41,7 +41,7 @@ A personal dashboard for the everyday admin of life: **tasks**, **multi-currency
 ## Getting started
 
 1. **Create a Supabase project** at [supabase.com](https://supabase.com) (the free tier is enough).
-2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
+2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run the files in [`supabase/migrations`](supabase/migrations) in order: `0001_init.sql` (tables and Row Level Security), then `0002_grants.sql` (API access for signed-in users).
 3. **Configure the app**:
    ```bash
    cp .env.example .env.local
