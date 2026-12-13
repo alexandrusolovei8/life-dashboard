@@ -1,0 +1,95 @@
+# Life Dashboard
+
+A personal dashboard for the everyday admin of life: **tasks**, **multi-currency expenses**, **habits with streaks** and **goals broken into milestones**, all on one "Today" screen. Bilingual (Spanish / English), works on mobile, and syncs across devices.
+
+![Today screen](docs/overview.png)
+
+| Habits | Expenses | Mobile |
+| --- | --- | --- |
+| ![Habits](docs/habits.png) | ![Expenses](docs/expenses.png) | ![Mobile](docs/mobile.png) |
+
+## Features
+
+- **Today**: habits to tick off, tasks due or overdue, spending so far this month and goals in progress, each streaming in on its own.
+- **Tasks**: due dates, three priority levels, overdue highlighting, a list of completed tasks.
+- **Expenses in any currency**: log in CNY, VND, THB, HKD, USD… and see totals in your main currency. The exchange rate is **frozen when you save** each expense, so past totals never move with the market. Includes a per-category breakdown and a month-to-date comparison with last month.
+- **Habits**: a 14-day strip of "seal" stamps. Daily habits track streaks, and habits like "gym 3× a week" track weekly progress.
+- **Goals**: target dates with a countdown, milestones and a progress bar.
+- **Settings**: main currency and timezone. Your timezone decides when "today" starts, so a habit ticked at 23:30 in Shanghai counts for the right day.
+- **i18n**: `/es` and `/en` routes, chosen automatically from your browser and remembered in a cookie.
+- **Dark mode**: a palette of its own, not an automatic inversion.
+
+## Stack
+
+| | |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) App Router, Server Components, Server Actions, Cache Components (Partial Prerendering) |
+| Data & auth | [Supabase](https://supabase.com): Postgres, email/password auth, Row Level Security |
+| UI | Tailwind CSS 4, Lucide icons, Schibsted Grotesk |
+| Language | TypeScript (strict) |
+| Tests | Vitest, for date, streak and currency logic |
+
+### Architecture notes
+
+- **Static shell, streamed data.** Every page's frame (navigation, headings, forms) is prerendered per language. Anything that depends on the signed-in user streams in behind a `<Suspense>` boundary.
+- **Security in the database.** Every table has RLS policies that limit rows to `auth.uid()`, so a bug in the app still can't read another user's data. Child rows (habit logs, milestones) also check that their parent belongs to the same user.
+- **Data access layer.** `src/lib/session.ts` is the only place that reads the session. It's wrapped in React `cache()`, so the many sections of one page share a single lookup.
+- **Proxy** (`src/proxy.ts`) adds the language prefix, refreshes the Supabase session cookie and redirects signed-out visitors.
+- **Exchange rates** come from [open.er-api.com](https://open.er-api.com), with no key needed. They're cached for hours with `"use cache"` and fall back to built-in rates if the service is down.
+- **Dates as calendar days.** Days are stored as `YYYY-MM-DD` and computed in the user's timezone, which avoids off-by-one bugs at midnight.
+
+## Getting started
+
+1. **Create a Supabase project** at [supabase.com](https://supabase.com) (the free tier is enough).
+2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
+3. **Configure the app**:
+   ```bash
+   cp .env.example .env.local
+   # fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+   npm install
+   npm run dev
+   ```
+4. Open http://localhost:3000 and create an account.
+
+> **Email confirmation.** Supabase asks new users to confirm their email by default. To make the link land on this app, go to *Authentication → Email Templates → Confirm signup* and point it to
+> `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`, then set your *Site URL* under *Authentication → URL Configuration*. For a quick local demo you can turn confirmation off instead.
+
+### Scripts
+
+```bash
+npm run dev        # development server
+npm run build      # production build
+npm test           # unit tests
+npm run lint       # ESLint
+npm run typecheck  # TypeScript
+```
+
+## Deploying
+
+Import the repository into [Vercel](https://vercel.com), add the two environment variables, and add your Vercel URL to Supabase's *Site URL* and *Redirect URLs*.
+
+## Project structure
+
+```
+src/
+  app/
+    [lang]/              # /es and /en
+      login/             # sign in / sign up
+      (app)/             # signed-in area with sidebar
+        page.tsx         # Today
+        tasks/ expenses/ habits/ goals/ settings/
+    auth/confirm/        # email confirmation handler
+  components/            # shared UI (habit seals, category bars, task rows…)
+  i18n/                  # typed dictionaries (es is the source of truth)
+  lib/                   # session, dates, streaks, currency, rates, Supabase clients
+  proxy.ts               # locale + session + auth redirects
+supabase/migrations/     # SQL schema with RLS
+```
+
+## Roadmap ideas
+
+- Monthly budgets per category with alerts
+- Recurring tasks and expenses
+- A trip mode that groups expenses by trip and splits them per day
+- CSV export of expenses
+- Installable PWA with offline support
