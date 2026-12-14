@@ -23,8 +23,14 @@ describe("Alipay CSV", () => {
       "重庆老火锅 · 堂食消费",
       "滴滴出行 · 快车行程",
       "瑞幸咖啡 · 生椰拿铁",
+      "优衣库 · 外套",
     ]);
-    expect(result.skipped).toBe(3);
+    // closed order, income, internal transfer, the refund row itself and a 0.00 coupon ride
+    expect(result.skipped).toBe(5);
+  });
+
+  it("subtracts partial refunds that Alipay lists as separate rows", () => {
+    expect(result.expenses.find((e) => e.description === "优衣库 · 外套")?.amount).toBe(150);
   });
 
   it("reads amounts, days, order numbers and categories", () => {

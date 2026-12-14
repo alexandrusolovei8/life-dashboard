@@ -113,6 +113,10 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
 
   const expenses: ImportedExpense[] = [];
   let skipped = 0;
+  // Alipay records a refund as its own row whose order number starts with
+  // the original payment's (e.g. "<order>_<refund id>"); collected here and
+  // subtracted from the matching payment below.
+  const refunds: { orderId: string; amount: number }[] = [];
 
   for (const row of rows.slice(headerIndex + 1)) {
     const get = (i: number) => (i === -1 ? "" : text(row[i]));
@@ -123,6 +127,14 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
     const direction = get(idx.direction);
     const status = get(idx.status);
     let amount = parseAmount(row[idx.amount]);
+
+    if (status.includes("退款成功") && direction !== "支出") {
+      const refundId = get(idx.orderId);
+      const refundAmount = parseAmount(row[idx.amount]);
+      if (refundId && refundAmount > 0) refunds.push({ orderId: refundId, amount: refundAmount });
+      skipped++;
+      continue;
+    }
 
     const closed = /关闭|失败|全额退款|已退款$|退款成功/.test(status);
     if (direction !== "支出" || closed || !(amount > 0)) {
@@ -151,7 +163,19 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
     });
   }
 
-  return { source, expenses, skipped };
+  // Net partial refunds; a payment refunded in full is dropped
+  const netted = expenses.filter((expense) => {
+    const refunded = refunds
+      .filter((r) => r.orderId !== expense.externalId && r.orderId.startsWith(expense.externalId))
+      .reduce((sum, r) => sum + r.amount, 0);
+    if (!refunded) return true;
+    expense.amount = Math.round((expense.amount - refunded) * 100) / 100;
+    if (expense.amount > 0) return true;
+    skipped++;
+    return false;
+  });
+
+  return { source, expenses: netted, skipped };
 }
 
 /** Minimal CSV reader: handles quoted fields, escaped quotes and CRLF. */
