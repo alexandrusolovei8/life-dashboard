@@ -15,6 +15,7 @@ A personal dashboard for the everyday admin of life: **tasks**, **multi-currency
 - **Today**: habits to tick off, tasks due or overdue, spending so far this month and goals in progress, each streaming in on its own.
 - **Tasks**: due dates, three priority levels, overdue highlighting, a list of completed tasks.
 - **Expenses in any currency**: log in CNY, VND, THB, HKD, USD… and see totals in your main currency. The exchange rate is **frozen when you save** each expense, so past totals never move with the market. Includes a per-category breakdown and a month-to-date comparison with last month.
+- **Import from Alipay and WeChat Pay**: upload the bill each app exports (Alipay's GBK-encoded CSV, WeChat's Excel or CSV). Completed spending is picked out, partial refunds are netted, a category is suggested for each payment, and order numbers prevent duplicates when the same bill is imported twice.
 - **Habits**: a 14-day strip of "seal" stamps. Daily habits track streaks, and habits like "gym 3× a week" track weekly progress.
 - **Goals**: target dates with a countdown, milestones and a progress bar.
 - **Settings**: main currency and timezone. Your timezone decides when "today" starts, so a habit ticked at 23:30 in Shanghai counts for the right day.
@@ -43,7 +44,7 @@ A personal dashboard for the everyday admin of life: **tasks**, **multi-currency
 ## Getting started
 
 1. **Create a Supabase project** at [supabase.com](https://supabase.com) (the free tier is enough).
-2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run the files in [`supabase/migrations`](supabase/migrations) in order: `0001_init.sql` (tables and Row Level Security), then `0002_grants.sql` (API access for signed-in users).
+2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run the files in [`supabase/migrations`](supabase/migrations) in order: `0001_init.sql` (tables and Row Level Security), then `0002_grants.sql` (API access for signed-in users) and `0003_expense_import.sql` (duplicate protection for imported payments).
 3. **Configure the app**:
    ```bash
    cp .env.example .env.local

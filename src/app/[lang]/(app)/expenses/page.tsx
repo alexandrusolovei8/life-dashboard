@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { FileUp, Plus, Trash2 } from "lucide-react";
 import { CategoryBars } from "@/components/category-bars";
 import { SubmitButton } from "@/components/submit-button";
 import { Empty, PageHeader, Panel, Skeleton } from "@/components/ui";
@@ -19,9 +20,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ExpensesPage() {
   const dict = await getDictionary();
+  const locale = await getLocale();
   return (
     <>
-      <PageHeader title={dict.expenses.title} />
+      <PageHeader title={dict.expenses.title}>
+        <Link href={`/${locale}/expenses/import`} className="btn-quiet border border-rule">
+          <FileUp aria-hidden size={16} />
+          {dict.importer.link}
+        </Link>
+      </PageHeader>
       <Suspense
         fallback={
           <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
@@ -129,6 +136,7 @@ async function Expenses() {
                       <p className="truncate">{e.description}</p>
                       <p className="text-xs text-ink-soft">
                         {t.categories[e.category] ?? e.category} · {formatDay(e.spent_on, intl, { day: "numeric", month: "short" })}
+                        {e.source && ` · ${e.source === "alipay" ? "Alipay" : "WeChat Pay"}`}
                       </p>
                     </div>
                     <div className="num text-right">

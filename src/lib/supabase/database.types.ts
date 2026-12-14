@@ -37,6 +37,8 @@ export type Expense = {
   rate_to_base: number;
   amount_base: number;
   spent_on: string;
+  source: string | null;
+  external_id: string | null;
   created_at: string;
 };
 
