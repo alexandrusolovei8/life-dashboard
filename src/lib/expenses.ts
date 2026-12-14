@@ -65,3 +65,125 @@ export function summarize(expenses: Expense[], today: ISODay, base: string, rate
   const change = previous > 0 ? (total - previous) / previous : null;
   return { total, count, categories, change };
 }
+
+// ---------------------------------------------------------------------------
+// Analysis by period and category
+// ---------------------------------------------------------------------------
+
+export const PERIODS = ["month", "last-month", "3m", "year"] as const;
+export type Period = (typeof PERIODS)[number];
+
+export function isPeriod(value: unknown): value is Period {
+  return typeof value === "string" && (PERIODS as readonly string[]).includes(value);
+}
+
+function shiftMonths(day: ISODay, months: number): ISODay {
+  const [y, m] = day.split("-").map(Number);
+  const index = y * 12 + (m - 1) + months;
+  const year = Math.floor(index / 12);
+  const month = (index % 12) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+/**
+ * The days a period covers, plus the comparable stretch before it.
+ * "This month" is compared with the same days of last month, so a
+ * half-finished month isn't measured against a whole one.
+ */
+export function periodRange(period: Period, today: ISODay) {
+  const thisMonth = startOfMonth(today);
+  switch (period) {
+    case "month": {
+      const { lastMonth, lastMonthSameDay } = monthWindows(today);
+      return { from: thisMonth, to: today, prevFrom: lastMonth, prevTo: lastMonthSameDay };
+    }
+    case "last-month": {
+      const from = shiftMonths(thisMonth, -1);
+      return { from, to: addDays(thisMonth, -1), prevFrom: shiftMonths(thisMonth, -2), prevTo: addDays(from, -1) };
+    }
+    case "3m": {
+      const from = shiftMonths(thisMonth, -2);
+      return { from, to: today, prevFrom: shiftMonths(thisMonth, -5), prevTo: addDays(from, -1) };
+    }
+    case "year": {
+      const from = `${today.slice(0, 4)}-01-01`;
+      const prevFrom = `${Number(today.slice(0, 4)) - 1}-01-01`;
+      const prevTo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+      return { from, to: today, prevFrom, prevTo };
+    }
+  }
+}
+
+/** Earliest day the analysis needs: the previous stretch, or six months of trend. */
+export function analysisStart(period: Period, today: ISODay): ISODay {
+  const { prevFrom } = periodRange(period, today);
+  const trendStart = shiftMonths(startOfMonth(today), -5);
+  return prevFrom < trendStart ? prevFrom : trendStart;
+}
+
+export type CategoryTotal = { category: string; amount: number; count: number };
+
+export function analyze(
+  expenses: Expense[],
+  period: Period,
+  today: ISODay,
+  base: string,
+  rates: Rates,
+  category?: string,
+) {
+  const { from, to, prevFrom, prevTo } = periodRange(period, today);
+  const inCategory = (e: Expense) => !category || e.category === category;
+
+  let total = 0;
+  let previous = 0;
+  const byCategory = new Map<string, CategoryTotal>();
+  const inPeriod: (Expense & { value: number })[] = [];
+
+  for (const e of expenses) {
+    const value = valueInBase(e, base, rates);
+    if (e.spent_on >= from && e.spent_on <= to) {
+      // Category totals always show every category, so the filter can be switched
+      const entry = byCategory.get(e.category) ?? { category: e.category, amount: 0, count: 0 };
+      entry.amount += value;
+      entry.count++;
+      byCategory.set(e.category, entry);
+      if (inCategory(e)) {
+        total += value;
+        inPeriod.push({ ...e, value });
+      }
+    } else if (e.spent_on >= prevFrom && e.spent_on <= prevTo && inCategory(e)) {
+      previous += value;
+    }
+  }
+
+  inPeriod.sort((a, b) => b.spent_on.localeCompare(a.spent_on) || b.created_at.localeCompare(a.created_at));
+
+  return {
+    total,
+    count: inPeriod.length,
+    change: previous > 0 ? (total - previous) / previous : null,
+    categories: [...byCategory.values()].sort((a, b) => b.amount - a.amount),
+    expenses: inPeriod,
+    largest: [...inPeriod].sort((a, b) => b.value - a.value).slice(0, 5),
+  };
+}
+
+/** Spending per calendar month for the last `months` months, oldest first. */
+export function monthlyTotals(
+  expenses: Expense[],
+  today: ISODay,
+  base: string,
+  rates: Rates,
+  months = 6,
+  category?: string,
+): { month: string; amount: number }[] {
+  const thisMonth = startOfMonth(today);
+  const keys = Array.from({ length: months }, (_, i) => shiftMonths(thisMonth, i - (months - 1)).slice(0, 7));
+  const totals = new Map(keys.map((k) => [k, 0]));
+  for (const e of expenses) {
+    if (category && e.category !== category) continue;
+    const key = e.spent_on.slice(0, 7);
+    if (totals.has(key)) totals.set(key, totals.get(key)! + valueInBase(e, base, rates));
+  }
+  return keys.map((month) => ({ month, amount: totals.get(month)! }));
+}

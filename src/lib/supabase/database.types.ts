@@ -74,6 +74,15 @@ export type Milestone = {
   created_at: string;
 };
 
+export type ApiToken = {
+  id: string;
+  user_id: string;
+  name: string;
+  token_hash: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -87,9 +96,29 @@ export type Database = {
       habit_logs: Table<HabitLog, "habit_id" | "day">;
       goals: Table<Goal, "title">;
       milestones: Table<Milestone, "goal_id" | "title">;
+      api_tokens: Table<ApiToken, "token_hash">;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      api_token_profile: {
+        Args: { p_token: string };
+        Returns: { base_currency: string; timezone: string }[];
+      };
+      api_log_expense: {
+        Args: {
+          p_token: string;
+          p_description: string;
+          p_category: string;
+          p_amount: number;
+          p_currency: string;
+          p_rate_to_base: number;
+          p_spent_on: string;
+          p_source: string;
+          p_external_id: string;
+        };
+        Returns: { inserted: boolean; base_currency: string; amount_base: number };
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

@@ -39,3 +39,10 @@ export async function deleteExpense(id: string) {
   await supabase.from("expenses").delete().eq("id", id);
   refresh();
 }
+
+export async function setExpenseCategory(id: string, category: string) {
+  if (!isCategory(category)) return;
+  const { supabase } = await requireUser();
+  await supabase.from("expenses").update({ category }).eq("id", id);
+  refresh();
+}

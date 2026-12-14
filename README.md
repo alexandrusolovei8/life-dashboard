@@ -16,6 +16,8 @@ A personal dashboard for the everyday admin of life: **tasks**, **multi-currency
 - **Tasks**: due dates, three priority levels, overdue highlighting, a list of completed tasks.
 - **Expenses in any currency**: log in CNY, VND, THB, HKD, USD… and see totals in your main currency. The exchange rate is **frozen when you save** each expense, so past totals never move with the market. Includes a per-category breakdown and a month-to-date comparison with last month.
 - **Import from Alipay and WeChat Pay**: upload the bill each app exports (Alipay's GBK-encoded CSV, WeChat's Excel or CSV). Completed spending is picked out, partial refunds are netted, a category is suggested for each payment, and order numbers prevent duplicates when the same bill is imported twice.
+- **Apple Pay logging**: an iPhone Shortcuts automation calls `POST /api/expenses` after every Apple Pay payment. It authenticates with a personal key created in Settings; only a SHA-256 hash of the key is stored, and two `SECURITY DEFINER` Postgres functions check it, so the endpoint never needs a service-role secret. Amounts like `3,50 €`, `CN¥25.00` or `$1,234.56` are parsed, retries are de-duplicated, and the category is guessed from the merchant.
+- **Spending analysis**: pick a period (this month, last month, 3 months, this year), see categories ranked by spending with share and payment count, tap one to filter everything to it, follow the last six months, and spot the largest expenses. Any expense's category can be changed right from the list.
 - **Habits**: a 14-day strip of "seal" stamps. Daily habits track streaks, and habits like "gym 3× a week" track weekly progress.
 - **Goals**: target dates with a countdown, milestones and a progress bar.
 - **Settings**: main currency and timezone. Your timezone decides when "today" starts, so a habit ticked at 23:30 in Shanghai counts for the right day.
@@ -44,7 +46,7 @@ A personal dashboard for the everyday admin of life: **tasks**, **multi-currency
 ## Getting started
 
 1. **Create a Supabase project** at [supabase.com](https://supabase.com) (the free tier is enough).
-2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run the files in [`supabase/migrations`](supabase/migrations) in order: `0001_init.sql` (tables and Row Level Security), then `0002_grants.sql` (API access for signed-in users) and `0003_expense_import.sql` (duplicate protection for imported payments).
+2. **Create the schema**: in the Supabase dashboard, open *SQL Editor* and run the files in [`supabase/migrations`](supabase/migrations) in order: `0001_init.sql` (tables and Row Level Security), then `0002_grants.sql` (API access for signed-in users) `0003_expense_import.sql` (duplicate protection for imported payments) and `0004_api_tokens.sql` (personal keys for Apple Pay logging).
 3. **Configure the app**:
    ```bash
    cp .env.example .env.local
