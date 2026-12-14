@@ -194,13 +194,13 @@ const es = {
     stepsTitle: "Configura el iPhone",
     steps: [
       "Abre la app Atajos → pestaña Automatización → botón +.",
-      "Elige «Cartera» (en versiones anteriores de iOS se llama «Transacción»), selecciona tus tarjetas, marca «Ejecutar inmediatamente» y pulsa Siguiente → «Nueva automatización en blanco».",
+      "Elige «Cartera» (en iOS 25 o anteriores se llama «Transacción»), selecciona tus tarjetas, marca «Ejecutar inmediatamente», desactiva «Notificar al ejecutarse» y pulsa Siguiente → «Crear atajo nuevo» (en iOS 25 o anteriores, «Nueva automatización en blanco»).",
       "Añade la acción «Obtener contenido de URL» y pon esta dirección: {url}",
       "Toca la flecha de la acción: Método «POST». En Cabeceras añade «Authorization» con el valor «Bearer » seguido de tu clave.",
       "En «Cuerpo de la solicitud» elige JSON y añade dos campos de texto: «amount» con Entrada del atajo → Importe, y «merchant» con Entrada del atajo → Comercio.",
       "Opcional: añade «Obtener valor del diccionario» con la clave «message» y después «Mostrar notificación» para ver la confirmación tras cada pago.",
     ],
-    note: "La moneda se detecta del importe; si no aparece, se usa tu moneda principal. La categoría se adivina por el nombre del comercio y puedes cambiarla después. Solo funciona con pagos de Apple Pay, no con Alipay ni WeChat Pay.",
+    note: "Comprueba que la app Cartera puede usar datos móviles (Ajustes del iPhone → Apps → Cartera); si no, la automatización falla. La moneda se detecta del importe; si no aparece, se usa tu moneda principal. La categoría se adivina por el nombre del comercio y puedes cambiarla después. Solo funciona con pagos de Apple Pay, no con Alipay ni WeChat Pay.",
   },
 };
 
@@ -402,13 +402,13 @@ const en: Dictionary = {
     stepsTitle: "Set up your iPhone",
     steps: [
       "Open the Shortcuts app → Automation tab → + button.",
-      "Choose \"Wallet\" (called \"Transaction\" on older iOS versions), pick your cards, select \"Run Immediately\" and tap Next → \"New Blank Automation\".",
+      "Choose \"Wallet\" (called \"Transaction\" on iOS 25 and earlier), pick your cards, select \"Run Immediately\", turn off \"Notify When Run\" and tap Next → \"Create New Shortcut\" (\"New Blank Automation\" on iOS 25 and earlier).",
       "Add the \"Get Contents of URL\" action with this address: {url}",
       "Tap the action's arrow: Method \"POST\". Under Headers add \"Authorization\" with the value \"Bearer \" followed by your key.",
       "Under \"Request Body\" choose JSON and add two text fields: \"amount\" set to Shortcut Input → Amount, and \"merchant\" set to Shortcut Input → Merchant.",
       "Optional: add \"Get Dictionary Value\" for the key \"message\", then \"Show Notification\", to see a confirmation after each payment.",
     ],
-    note: "The currency is read from the amount; if there isn't one, your main currency is used. The category is guessed from the merchant name and you can change it later. This covers Apple Pay payments only, not Alipay or WeChat Pay.",
+    note: "Make sure the Wallet app can use mobile data (iPhone Settings → Apps → Wallet); otherwise the automation fails. The currency is read from the amount; if there isn't one, your main currency is used. The category is guessed from the merchant name and you can change it later. This covers Apple Pay payments only, not Alipay or WeChat Pay.",
   },
 };
 
