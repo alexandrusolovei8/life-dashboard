@@ -25,6 +25,11 @@ export type ImportedExpense = {
 export type ParseResult = {
   source: ImportSource;
   expenses: ImportedExpense[];
+  /**
+   * Payments in this file that were cancelled or refunded in full. If one of
+   * them was imported earlier (before the refund), it's removed on import.
+   */
+  cancelled: string[];
   /** Rows that aren't spending: income, transfers between own accounts, refunds, closed orders */
   skipped: number;
 };
@@ -117,6 +122,7 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
   // the original payment's (e.g. "<order>_<refund id>"); collected here and
   // subtracted from the matching payment below.
   const refunds: { orderId: string; amount: number }[] = [];
+  const cancelled: string[] = [];
 
   for (const row of rows.slice(headerIndex + 1)) {
     const get = (i: number) => (i === -1 ? "" : text(row[i]));
@@ -137,6 +143,7 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
     }
 
     const closed = /关闭|失败|全额退款|已退款$|退款成功/.test(status);
+    if (direction === "支出" && closed && get(idx.orderId)) cancelled.push(get(idx.orderId));
     if (direction !== "支出" || closed || !(amount > 0)) {
       skipped++;
       continue;
@@ -144,6 +151,7 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
 
     amount = Math.round((amount - refundedAmount(status)) * 100) / 100;
     if (amount <= 0) {
+      if (get(idx.orderId)) cancelled.push(get(idx.orderId));
       skipped++;
       continue;
     }
@@ -171,11 +179,12 @@ export function parseBill(rows: Cell[][]): ParseResult | null {
     if (!refunded) return true;
     expense.amount = Math.round((expense.amount - refunded) * 100) / 100;
     if (expense.amount > 0) return true;
+    cancelled.push(expense.externalId);
     skipped++;
     return false;
   });
 
-  return { source, expenses: netted, skipped };
+  return { source, expenses: netted, cancelled, skipped };
 }
 
 /** Minimal CSV reader: handles quoted fields, escaped quotes and CRLF. */

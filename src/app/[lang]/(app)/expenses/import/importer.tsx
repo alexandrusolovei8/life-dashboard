@@ -7,7 +7,7 @@ import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { formatMoney } from "@/lib/currency";
 import { CATEGORIES } from "@/lib/expenses";
 import { decodeCsv, parseBill, parseCsv, type Cell, type ImportedExpense } from "@/lib/import/parse";
-import { importExpenses, type ImportOutcome } from "./actions";
+import { importExpenses, type CancelledRef, type ImportOutcome } from "./actions";
 
 type Row = ImportedExpense & { key: string; include: boolean };
 type FileNote = { text: string; tone: "ok" | "error" };
@@ -35,6 +35,7 @@ export function Importer({
   const inputId = useId();
   const [rows, setRows] = useState<Row[]>([]);
   const [notes, setNotes] = useState<FileNote[]>([]);
+  const [cancelled, setCancelled] = useState<CancelledRef[]>([]);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
@@ -47,6 +48,7 @@ export function Importer({
     setReading(true);
     setOutcome(null);
     const found: Row[] = [];
+    const foundCancelled: CancelledRef[] = [];
     const newNotes: FileNote[] = [];
 
     for (const file of Array.from(files)) {
@@ -60,6 +62,7 @@ export function Importer({
           text: `${fill(t.found, { file: file.name, n: result.expenses.length })} · ${fill(t.ignored, { n: result.skipped })}`,
           tone: "ok",
         });
+        for (const id of result.cancelled) foundCancelled.push({ source: result.source, externalId: id });
         for (const e of result.expenses) {
           found.push({ ...e, key: `${e.source}:${e.externalId}`, include: true });
         }
@@ -74,6 +77,7 @@ export function Importer({
       for (const r of found) if (!byKey.has(r.key)) byKey.set(r.key, r);
       return [...byKey.values()].sort((a, b) => b.spentOn.localeCompare(a.spentOn));
     });
+    setCancelled((current) => [...current, ...foundCancelled]);
     setNotes(newNotes);
     setReading(false);
   }
@@ -93,11 +97,13 @@ export function Importer({
           amount,
           category,
         })),
+        cancelled,
       );
       setOutcome(result);
       if (result.ok) {
         setRows([]);
         setNotes([]);
+        setCancelled([]);
       }
     });
   }
@@ -106,7 +112,9 @@ export function Importer({
     return (
       <div className="flex flex-col items-start gap-4 rounded-2xl border border-rule bg-sheet p-6" aria-live="polite">
         <p className="text-xl font-semibold">{fill(t.done, { n: outcome.inserted })}</p>
-        {outcome.duplicates > 0 && <p className="text-ink-soft">{fill(t.duplicates, { n: outcome.duplicates })}</p>}
+        {outcome.updated > 0 && <p className="text-ink-soft">{fill(t.updated, { n: outcome.updated })}</p>}
+        {outcome.removed > 0 && <p className="text-ink-soft">{fill(t.removed, { n: outcome.removed })}</p>}
+        {outcome.unchanged > 0 && <p className="text-ink-soft">{fill(t.duplicates, { n: outcome.unchanged })}</p>}
         <div className="flex flex-wrap gap-3">
           <Link href={`/${locale}/expenses`} className="btn">
             {t.seeExpenses}
@@ -214,7 +222,7 @@ export function Importer({
           </ul>
 
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <button type="button" className="btn" disabled={saving || selected.length === 0} aria-busy={saving} onClick={save}>
+            <button type="button" className="btn" disabled={saving || (selected.length === 0 && cancelled.length === 0)} aria-busy={saving} onClick={save}>
               {saving ? t.importing : fill(t.importButton, { n: selected.length })}
             </button>
             <p className="text-xs text-ink-soft">{t.rateNote}</p>

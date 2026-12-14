@@ -26,6 +26,7 @@ export default async function ImportPage() {
           <p>{t.alipaySteps}</p>
           <p>{t.wechatSteps}</p>
           <p className="text-ink-soft">{t.zipNote}</p>
+          <p className="text-ink-soft">{t.refundsNote}</p>
         </aside>
       </div>
     </>

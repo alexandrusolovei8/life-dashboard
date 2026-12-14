@@ -29,6 +29,10 @@ describe("Alipay CSV", () => {
     expect(result.skipped).toBe(5);
   });
 
+  it("lists cancelled orders so earlier imports can be removed", () => {
+    expect(result.cancelled).toEqual(["2026121122001400003"]);
+  });
+
   it("subtracts partial refunds that Alipay lists as separate rows", () => {
     expect(result.expenses.find((e) => e.description === "优衣库 · 外套")?.amount).toBe(150);
   });
@@ -57,6 +61,10 @@ describe("WeChat Pay Excel", async () => {
       ["中国铁路网络有限公司 · 火车票", 120],
     ]);
     expect(result.skipped).toBe(2);
+  });
+
+  it("lists fully refunded payments as cancelled", () => {
+    expect(result.cancelled).toEqual(["4200002100202612110003"]);
   });
 
   it("handles Excel date cells and text dates", () => {
