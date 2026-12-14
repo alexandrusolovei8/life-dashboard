@@ -72,7 +72,18 @@ export function ApplePaySetup({ endpoint, t }: { endpoint: string; t: Dictionary
             ),
           )}
         </ol>
-        <p className="mt-4 text-sm text-ink-soft">{t.note}</p>
+        <p className="mt-4 text-sm font-medium">{t.tapOnly}</p>
+        <p className="mt-2 text-sm text-ink-soft">{t.note}</p>
+      </section>
+
+      <section className="border-t border-rule pt-6">
+        <h3 className="mb-1 font-semibold">{t.manualTitle}</h3>
+        <p className="mb-3 text-sm text-ink-soft">{t.manualLead}</p>
+        <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
+          {t.manualSteps.map((step, i) => (
+            <li key={i}>{step}</li>
+          ))}
+        </ol>
       </section>
     </div>
   );

@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getDictionary()).expenses.title };
 }
 
-const SOURCE_LABELS: Record<string, string> = { alipay: "Alipay", wechat: "WeChat Pay", applepay: "Apple Pay" };
+const SOURCE_LABELS: Record<string, string> = { alipay: "Alipay", wechat: "WeChat Pay", applepay: "Apple Pay", shortcut: "iPhone" };
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/[lang]/expenses">) {
   const dict = await getDictionary();

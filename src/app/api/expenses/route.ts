@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { formatMoney, isCurrency, rateToBase, roundMoney } from "@/lib/currency";
 import { todayIn } from "@/lib/dates";
+import { dictionaries } from "@/i18n/dictionaries";
 import { isCategory } from "@/lib/expenses";
 import { categorize } from "@/lib/import/categorize";
 import { parseWalletAmount } from "@/lib/payments";
@@ -16,7 +17,9 @@ import { supabaseEnv } from "@/lib/supabase/env";
  *
  * Headers: Authorization: Bearer <key from Settings>
  * Body (JSON): { amount: "3,50 €" | 3.5, merchant: "Starbucks",
- *                currency?: "EUR", category?: "food", lang?: "es" | "en" }
+ *                currency?: "EUR", category?: "food" | "Comida", lang?: "es" | "en" }
+ * Also used by a manual "Add expense" shortcut that asks for the amount,
+ * description, currency and category.
  */
 
 const messages = {
@@ -37,6 +40,19 @@ const messages = {
     failed: "The expense couldn't be saved. Try again.",
   },
 };
+
+/** Accepts a category key ("food") or its name in either language ("Comida", "Food"). */
+function resolveCategory(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const wanted = value.trim().toLowerCase();
+  if (isCategory(wanted)) return wanted;
+  for (const dict of Object.values(dictionaries)) {
+    for (const [key, label] of Object.entries(dict.expenses.categories)) {
+      if (label.toLowerCase() === wanted) return key;
+    }
+  }
+  return null;
+}
 
 function reply(status: number, ok: boolean, message: string) {
   // `message` is plain text so the shortcut can show it in a notification as is
@@ -68,8 +84,7 @@ export async function POST(request: NextRequest) {
   if (!isCurrency(parsed.currency)) return reply(422, false, t.badCurrency(parsed.currency));
 
   const merchant = typeof body.merchant === "string" && body.merchant.trim() ? body.merchant.trim().slice(0, 160) : "Apple Pay";
-  const category =
-    typeof body.category === "string" && isCategory(body.category) ? body.category : categorize({ counterparty: merchant });
+  const category = resolveCategory(body.category) ?? categorize({ counterparty: merchant });
 
   const { rates } = await getRates(profile.base_currency);
   const rate = rateToBase(rates, parsed.currency);
@@ -86,7 +101,7 @@ export async function POST(request: NextRequest) {
     p_currency: parsed.currency,
     p_rate_to_base: rate,
     p_spent_on: spentOn,
-    p_source: "applepay",
+    p_source: body.source === "manual" ? "shortcut" : "applepay",
     // The same payment sent twice within a minute (automation retries) is stored once
     p_external_id: `${spentOn} ${minute}|${merchant}|${amount}|${parsed.currency}`,
   });
