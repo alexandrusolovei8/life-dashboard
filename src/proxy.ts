@@ -28,7 +28,7 @@ export async function proxy(request: NextRequest) {
   const segment = pathname.split("/")[1] ?? "";
 
   // The API authenticates with personal keys, not with the session cookie
-  if (pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname.startsWith("/api/") || pathname === "/manifest.webmanifest") return NextResponse.next();
 
   // Email confirmation links land on /auth/confirm, outside the language prefix
   const isAuthRoute = pathname.startsWith("/auth/");

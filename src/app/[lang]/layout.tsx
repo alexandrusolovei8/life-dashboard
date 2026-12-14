@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/schibsted-grotesk";
 import "../globals.css";
 import { locales } from "@/i18n/dictionaries";
@@ -13,8 +13,17 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: dict.meta.title, template: `%s · ${dict.meta.title}` },
     description: dict.meta.description,
+    // Opens full screen, without Safari's bars, when added to the iPhone home screen
+    appleWebApp: { capable: true, title: "Panel", statusBarStyle: "default" },
   };
 }
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#edf1ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#121715" },
+  ],
+};
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   return (
