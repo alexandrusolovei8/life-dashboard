@@ -52,7 +52,7 @@ async function Settings() {
 }
 
 async function ApplePay() {
-  const [dict, locale, { supabase }, requestHeaders] = await Promise.all([getDictionary(), getLocale(), getSession(), headers()]);
+  const [dict, locale, { supabase, timezone }, requestHeaders] = await Promise.all([getDictionary(), getLocale(), getSession(), headers()]);
   const t = dict.applePay;
   const intl = intlLocale(locale);
 
@@ -65,7 +65,7 @@ async function ApplePay() {
     .from("api_tokens")
     .select("id, name, created_at, last_used_at")
     .order("created_at", { ascending: false });
-  const when = (iso: string) => new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const when = (iso: string) => new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(iso));
 
   return (
     <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
