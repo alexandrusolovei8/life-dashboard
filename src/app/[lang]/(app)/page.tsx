@@ -4,11 +4,12 @@ import { CategoryBars } from "@/components/category-bars";
 import { HabitStrip } from "@/components/habit-strip";
 import { Progress } from "@/components/progress";
 import { TaskRow } from "@/components/task-row";
+import { Upcoming } from "@/components/calendar-items";
 import { Empty, Panel, Skeleton } from "@/components/ui";
 import { fill } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
 import { formatMoney } from "@/lib/currency";
-import { formatDay } from "@/lib/dates";
+import { addDays, formatDay } from "@/lib/dates";
 import { monthWindows, summarize } from "@/lib/expenses";
 import { countdown, getGoalsWithMilestones } from "@/lib/goals";
 import { getHabitsWithStats } from "@/lib/habits";
@@ -51,6 +52,11 @@ export default async function OverviewPage() {
           <Panel title={dict.overview.spentThisMonth} action={seeAll("/expenses")}>
             <Suspense fallback={<Skeleton rows={3} />}>
               <MonthSpending />
+            </Suspense>
+          </Panel>
+          <Panel title={dict.overview.upcomingTitle} action={seeAll("/calendar")}>
+            <Suspense fallback={<Skeleton rows={2} />}>
+              <UpcomingEvents />
             </Suspense>
           </Panel>
           <Panel title={dict.overview.goalsTitle} action={seeAll("/goals")}>
@@ -175,4 +181,19 @@ async function GoalsSummary() {
       })}
     </ul>
   );
+}
+
+async function UpcomingEvents() {
+  const [dict, locale, { supabase, today }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
+  const { data: events } = await supabase
+    .from("events")
+    .select("*")
+    .gte("date", today)
+    .lte("date", addDays(today, 30))
+    .order("date")
+    .order("start_time", { nullsFirst: true })
+    .limit(5);
+
+  if (!events?.length) return <Empty>{dict.overview.upcomingEmpty}</Empty>;
+  return <Upcoming events={events} tasks={[]} today={today} intl={intlLocale(locale)} t={dict.calendar} locale={locale} limit={5} />;
 }

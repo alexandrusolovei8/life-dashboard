@@ -74,6 +74,17 @@ export type Milestone = {
   created_at: string;
 };
 
+export type CalendarEvent = {
+  id: string;
+  user_id: string;
+  title: string;
+  kind: string;
+  date: string;
+  start_time: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
 export type ApiToken = {
   id: string;
   user_id: string;
@@ -97,6 +108,7 @@ export type Database = {
       goals: Table<Goal, "title">;
       milestones: Table<Milestone, "goal_id" | "title">;
       api_tokens: Table<ApiToken, "token_hash">;
+      events: Table<CalendarEvent, "title" | "date">;
     };
     Views: { [_ in never]: never };
     Functions: {

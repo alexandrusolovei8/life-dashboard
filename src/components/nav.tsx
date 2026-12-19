@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flag, ListChecks, Settings, Stamp, Sun, Wallet } from "lucide-react";
+import { CalendarDays, Flag, ListChecks, Settings, Stamp, Sun, Wallet } from "lucide-react";
 
 const items = [
   { key: "overview", href: "", Icon: Sun },
   { key: "tasks", href: "/tasks", Icon: ListChecks },
+  { key: "calendar", href: "/calendar", Icon: CalendarDays },
   { key: "expenses", href: "/expenses", Icon: Wallet },
   { key: "habits", href: "/habits", Icon: Stamp },
   { key: "goals", href: "/goals", Icon: Flag },
