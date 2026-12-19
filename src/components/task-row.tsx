@@ -3,6 +3,7 @@ import { deleteTask, setTaskDone } from "@/app/[lang]/(app)/tasks/actions";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Task } from "@/lib/supabase/database.types";
 import { dueLabel } from "@/lib/format";
+import { TaskEditor } from "./task-editor";
 
 export function TaskRow({
   task,
@@ -34,10 +35,10 @@ export function TaskRow({
         </button>
       </form>
 
-      <div className="min-w-0 flex-1">
-        <p className={`truncate ${task.done ? "text-ink-soft line-through" : ""}`}>{task.title}</p>
+      <TaskEditor task={task} today={today} t={t} saveLabel={dict.common.save}>
+        <span className={`block truncate ${task.done ? "text-ink-soft line-through" : ""}`}>{task.title}</span>
         {!task.done && (
-          <p className="flex gap-2 text-xs">
+          <span className="flex gap-2 text-xs">
             <span
               className={
                 due.tone === "overdue" ? "font-semibold text-cinnabar" : due.tone === "soon" ? "font-semibold text-jade" : "text-ink-soft"
@@ -46,9 +47,9 @@ export function TaskRow({
               {due.text}
             </span>
             {task.priority === 1 && <span className="font-semibold text-ink">{t.priorities[1]}</span>}
-          </p>
+          </span>
         )}
-      </div>
+      </TaskEditor>
 
       {showDelete && (
         <form action={deleteTask.bind(null, task.id)}>
