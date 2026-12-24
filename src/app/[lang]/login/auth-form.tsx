@@ -18,7 +18,7 @@ export function AuthForm({ locale, t }: { locale: string; t: Dictionary["auth"] 
 
   return (
     <form action={submit} className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold tracking-tight">{mode === "signin" ? t.signInTitle : t.signUpTitle}</h1>
+      <h2 className="text-2xl font-bold tracking-tight">{mode === "signin" ? t.signInTitle : t.signUpTitle}</h2>
 
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="lang" value={locale} />

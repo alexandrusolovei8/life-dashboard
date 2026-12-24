@@ -110,7 +110,7 @@ export function Importer({
 
   if (outcome?.ok) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-2xl border border-rule bg-sheet p-6" aria-live="polite">
+      <div className="flex flex-col items-start gap-4 rounded-2xl border border-hairline bg-sheet p-6" aria-live="polite">
         <p className="text-xl font-semibold">{fill(t.done, { n: outcome.inserted })}</p>
         {outcome.updated > 0 && <p className="text-ink-soft">{fill(t.updated, { n: outcome.updated })}</p>}
         {outcome.removed > 0 && <p className="text-ink-soft">{fill(t.removed, { n: outcome.removed })}</p>}
@@ -172,7 +172,7 @@ export function Importer({
       )}
 
       {rows.length > 0 && (
-        <section className="rounded-2xl border border-rule bg-sheet p-4 md:p-5">
+        <section className="rounded-2xl border border-hairline bg-sheet p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
@@ -188,7 +188,7 @@ export function Importer({
 
           <ul className="max-h-[28rem] overflow-y-auto">
             {rows.map((r) => (
-              <li key={r.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 border-b border-rule py-2.5 last:border-b-0">
+              <li key={r.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 border-b border-hairline py-2.5 last:border-b-0">
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--jade)]"
@@ -229,7 +229,7 @@ export function Importer({
           </div>
           {outcome && !outcome.ok && (
             <p className="mt-3 rounded-lg bg-cinnabar-soft px-3 py-2 text-sm" role="alert">
-              {t.failed}
+              {outcome.demo ? t.demoUnavailable : t.failed}
             </p>
           )}
         </section>

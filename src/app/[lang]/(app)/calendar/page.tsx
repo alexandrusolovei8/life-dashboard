@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
+import { ActionForm } from "@/components/action-form";
 import { EventEditor, EventFields } from "@/components/event-editor";
 import { SubmitButton } from "@/components/submit-button";
 import { TaskRow } from "@/components/task-row";
@@ -9,7 +10,8 @@ import { PageHeader, Panel, Skeleton } from "@/components/ui";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
 import { isMonth, monthGrid, shiftMonth, type Month } from "@/lib/calendar";
-import { addDays, formatDay } from "@/lib/dates";
+import { addDays, formatDay, isValidDay } from "@/lib/dates";
+import { must } from "@/lib/paginate";
 import { getSession } from "@/lib/session";
 import type { CalendarEvent } from "@/lib/supabase/database.types";
 import { createTask } from "../tasks/actions";
@@ -46,7 +48,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/[lang]/cal
 
   const month: Month = isMonth(params.month) ? params.month : today.slice(0, 7);
   const selected =
-    typeof params.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.day) && params.day.startsWith(month)
+    isValidDay(params.day) && params.day.startsWith(month)
       ? params.day
       : today.startsWith(month)
         ? today
@@ -57,11 +59,11 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/[lang]/cal
   const to = weeks.at(-1)!.at(-1)!;
   const horizon = addDays(today, 30);
 
-  const [{ data: monthEvents }, { data: monthTasks }, { data: soonEvents }, { data: soonTasks }] = await Promise.all([
-    supabase.from("events").select("*").gte("date", from).lte("date", to).order("date").order("start_time", { nullsFirst: true }),
-    supabase.from("tasks").select("*").eq("done", false).gte("due_date", from).lte("due_date", to).order("priority"),
-    supabase.from("events").select("*").gte("date", today).lte("date", horizon).order("date").order("start_time", { nullsFirst: true }),
-    supabase.from("tasks").select("*").eq("done", false).gte("due_date", today).lte("due_date", horizon).order("due_date"),
+  const [monthEvents, monthTasks, soonEvents, soonTasks] = await Promise.all([
+    supabase.from("events").select("*").gte("date", from).lte("date", to).order("date").order("start_time", { nullsFirst: true }).then(must),
+    supabase.from("tasks").select("*").eq("done", false).gte("due_date", from).lte("due_date", to).order("priority").then(must),
+    supabase.from("events").select("*").gte("date", today).lte("date", horizon).order("date").order("start_time", { nullsFirst: true }).then(must),
+    supabase.from("tasks").select("*").eq("done", false).gte("due_date", today).lte("due_date", horizon).order("due_date").then(must),
   ]);
 
   const eventsByDay = group(monthEvents ?? [], (e) => e.date);
@@ -77,7 +79,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/[lang]/cal
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
       {/* Month grid */}
-      <section className="rounded-2xl border border-rule bg-sheet p-3 md:p-5">
+      <section className="min-w-0 rounded-2xl border border-hairline bg-sheet p-3 md:p-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-xl font-semibold tracking-tight first-letter:uppercase">{monthTitle}</h2>
           <div className="flex items-center gap-1">
@@ -176,34 +178,34 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/[lang]/cal
           ) : (
             <ul className="mb-4">
               {dayEvents.map((e) => (
-                <EventRow key={e.id} event={e} t={t} saveLabel={dict.common.save} />
+                <EventRow key={e.id} event={e} t={t} saveLabel={dict.common.save} deletedLabel={dict.common.deleted} />
               ))}
               {dayTasks.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} dict={dict} intl={intl} showDelete={false} />
+                <TaskRow key={task.id} task={task} today={today} t={dict.tasks} common={dict.common} intl={intl} showDelete={false} />
               ))}
             </ul>
           )}
 
-          <details className="group/add rounded-xl border border-rule" open={dayEvents.length + dayTasks.length === 0}>
+          <details className="group/add rounded-xl border border-hairline" open={dayEvents.length + dayTasks.length === 0}>
             <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
               <Plus aria-hidden size={16} />
               {t.addEvent}
             </summary>
-            <form action={createEvent} className="flex flex-col gap-3 border-t border-rule p-3">
+            <ActionForm action={createEvent} className="flex flex-col gap-3 border-t border-hairline p-3">
               <EventFields t={t} date={selected} />
               <SubmitButton>{t.addEvent}</SubmitButton>
-            </form>
+            </ActionForm>
           </details>
 
           <p className="mt-4 mb-1.5 text-sm font-medium">{t.addTask}</p>
-          <form action={createTask} className="flex gap-2">
+          <ActionForm action={createTask} className="flex flex-wrap gap-2">
             <input type="hidden" name="due_date" value={selected} />
             <input type="hidden" name="priority" value="2" />
-            <input name="title" className="field" placeholder={t.taskPlaceholder} aria-label={t.addTask} maxLength={200} required />
+            <input name="title" className="field min-w-0 flex-1" placeholder={t.taskPlaceholder} aria-label={t.addTask} maxLength={200} required />
             <SubmitButton className="btn shrink-0" aria-label={t.addTask} title={t.addTask}>
               <Plus aria-hidden size={18} />
             </SubmitButton>
-          </form>
+          </ActionForm>
         </Panel>
 
         {/* Next 30 days */}
@@ -215,13 +217,23 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/[lang]/cal
   );
 }
 
-function EventRow({ event, t, saveLabel }: { event: CalendarEvent; t: Dictionary["calendar"]; saveLabel: string }) {
+function EventRow({
+  event,
+  t,
+  saveLabel,
+  deletedLabel,
+}: {
+  event: CalendarEvent;
+  t: Dictionary["calendar"];
+  saveLabel: string;
+  deletedLabel: string;
+}) {
   return (
-    <li className="group flex items-center gap-3 border-b border-rule py-2.5 last:border-b-0">
+    <li className="group flex items-center gap-3 border-b border-hairline py-2.5 last:border-b-0">
       <span className="grid size-6 place-items-center">
         <Marker kind={event.kind} />
       </span>
-      <EventEditor event={event} t={t} saveLabel={saveLabel}>
+      <EventEditor event={event} t={t} saveLabel={saveLabel} deletedLabel={deletedLabel}>
         <span className={`block truncate ${event.kind === "exam" ? "font-semibold" : ""}`}>{event.title}</span>
         <span className="flex items-center gap-2 text-xs text-ink-soft">
           <span>{t.kinds[event.kind] ?? event.kind}</span>

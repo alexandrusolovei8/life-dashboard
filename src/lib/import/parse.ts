@@ -6,6 +6,7 @@
  * header. We find that header row, read the columns by name, and keep
  * only completed spending (支出), net of any partial refund.
  */
+import { isValidDay } from "../dates";
 import { categorize } from "./categorize";
 
 export type ImportSource = "alipay" | "wechat";
@@ -73,7 +74,8 @@ export function parseDay(cell: Cell): string | null {
   const match = text(cell).match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
   if (!match) return null;
   const [, y, m, d] = match;
-  return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const day = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  return isValidDay(day) ? day : null;
 }
 
 /** WeChat writes partial refunds in the status: "已退款(￥10.00)" */

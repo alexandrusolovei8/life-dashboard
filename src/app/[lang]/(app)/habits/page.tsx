@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Archive, Plus, Trash2 } from "lucide-react";
-import { HabitStrip } from "@/components/habit-strip";
+import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { ActionButton, ConfirmButton } from "@/components/action-button";
+import { ActionForm } from "@/components/action-form";
+import { HabitTracker } from "@/components/habit-tracker";
 import { SubmitButton } from "@/components/submit-button";
 import { Empty, PageHeader, Skeleton } from "@/components/ui";
-import { fill } from "@/i18n/dictionaries";
+import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
+import { monthNames, stripDays } from "@/lib/day-labels";
 import { getHabitsWithStats } from "@/lib/habits";
 import { getSession } from "@/lib/session";
-import { archiveHabit, createHabit, deleteHabit } from "./actions";
+import { archiveHabit, createHabit, deleteHabit, restoreHabit } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getDictionary()).habits.title };
@@ -22,7 +25,7 @@ export default async function HabitsPage() {
     <>
       <PageHeader title={t.title} />
 
-      <form action={createHabit} className="mb-8 grid gap-3 rounded-2xl border border-rule bg-sheet p-4 sm:grid-cols-[1fr_auto_auto]">
+      <ActionForm action={createHabit} className="mb-8 grid gap-3 rounded-2xl border border-hairline bg-sheet p-4 sm:grid-cols-[1fr_auto_auto]">
         <label className="sr-only" htmlFor="habit-name">
           {t.placeholder}
         </label>
@@ -39,7 +42,7 @@ export default async function HabitsPage() {
           <Plus aria-hidden size={18} />
           {dict.common.add}
         </SubmitButton>
-      </form>
+      </ActionForm>
 
       <Suspense fallback={<Skeleton rows={3} />}>
         <HabitList />
@@ -48,58 +51,91 @@ export default async function HabitsPage() {
   );
 }
 
+function DeleteHabit({ id, name, dict, offerArchive }: { id: string; name: string; dict: Dictionary; offerArchive: boolean }) {
+  const t = dict.habits;
+  return (
+    <ConfirmButton
+      action={deleteHabit.bind(null, id)}
+      label={`${dict.common.delete}: ${name}`}
+      title={fill(t.deleteTitle, { name })}
+      body={offerArchive ? t.deleteBody : t.deleteArchivedBody}
+      confirm={dict.common.delete}
+      cancel={dict.feedback.cancel}
+      alternative={offerArchive ? { label: t.archiveInstead, action: archiveHabit.bind(null, id), done: t.archivedToast } : undefined}
+    >
+      <Trash2 aria-hidden size={16} />
+    </ConfirmButton>
+  );
+}
+
 async function HabitList() {
   const [dict, locale, { supabase, today }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
   const t = dict.habits;
   const intl = intlLocale(locale);
   const habits = await getHabitsWithStats(supabase, today);
-
-  if (!habits.length) return <Empty>{t.empty}</Empty>;
+  const active = habits.filter((h) => !h.archived);
+  const archived = habits.filter((h) => h.archived);
+  const days = stripDays(today, 14, intl);
+  const months = monthNames(intl);
 
   return (
-    <ul className="flex flex-col gap-4">
-      {habits.map((habit) => (
-        <li key={habit.id} className="rounded-2xl border border-rule bg-sheet p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">{habit.name}</h2>
-              <p className="num text-sm text-ink-soft">
-                {habit.daily
-                  ? `${fill(t.thisWeek, { done: habit.thisWeek, target: habit.weekly_target })} · ${fill(t.best, { n: habit.best })}`
-                  : fill(t.streak, { n: habit.streak })}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {habit.daily ? (
-                <p className={`num text-xl font-bold ${habit.streak > 0 ? "text-cinnabar" : "text-ink-soft"}`}>
-                  {fill(t.streak, { n: habit.streak })}
-                </p>
-              ) : (
-                <p className={`num text-xl font-bold ${habit.thisWeek >= habit.weekly_target ? "text-cinnabar" : "text-ink-soft"}`}>
-                  {fill(t.thisWeek, { done: habit.thisWeek, target: habit.weekly_target })}
-                </p>
-              )}
-              <form action={archiveHabit.bind(null, habit.id)}>
-                <button type="submit" className="btn-quiet" aria-label={`${t.archive}: ${habit.name}`} title={t.archive}>
-                  <Archive aria-hidden size={16} />
-                </button>
-              </form>
-              <form action={deleteHabit.bind(null, habit.id)}>
-                <button
-                  type="submit"
-                  className="btn-quiet"
-                  aria-label={`${dict.common.delete}: ${habit.name}`}
-                  title={dict.common.delete}
+    <>
+      {active.length === 0 && <Empty>{t.empty}</Empty>}
+      <ul className="flex flex-col gap-4">
+        {active.map((habit) => (
+          <li key={habit.id} className="min-w-0 rounded-2xl border border-hairline bg-sheet p-4 sm:p-5">
+            <HabitTracker
+              variant="card"
+              habit={{ id: habit.id, name: habit.name, weekly_target: habit.weekly_target }}
+              logged={[...habit.logged]}
+              today={today}
+              days={days}
+              months={months}
+              t={t}
+              actions={
+                <>
+                  <ActionButton
+                    action={archiveHabit.bind(null, habit.id)}
+                    done={t.archivedToast}
+                    label={`${t.archive}: ${habit.name}`}
+                    title={t.archive}
+                  >
+                    <Archive aria-hidden size={16} />
+                  </ActionButton>
+                  <DeleteHabit id={habit.id} name={habit.name} dict={dict} offerArchive />
+                </>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+
+      {archived.length > 0 && (
+        <details className="mt-6 rounded-2xl border border-hairline bg-sheet">
+          <summary className="flex min-h-11 cursor-pointer items-center px-5 py-2 font-medium">
+            {fill(t.archivedList, { n: archived.length })}
+          </summary>
+          <ul className="border-t border-hairline px-5">
+            {archived.map((habit) => (
+              <li key={habit.id} className="flex items-center gap-3 border-b border-hairline py-2 last:border-b-0">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">{habit.name}</p>
+                  <p className="num text-xs text-ink-soft">{fill(t.best, { n: habit.best })}</p>
+                </div>
+                <ActionButton
+                  action={restoreHabit.bind(null, habit.id)}
+                  label={`${t.restore}: ${habit.name}`}
+                  className="btn-quiet border border-rule"
                 >
-                  <Trash2 aria-hidden size={16} />
-                </button>
-              </form>
-            </div>
-          </div>
-          <p className="mb-2 text-xs text-ink-soft">{t.last14}</p>
-          <HabitStrip habitId={habit.id} habitName={habit.name} logged={habit.logged} today={today} days={14} intl={intl} t={t} />
-        </li>
-      ))}
-    </ul>
+                  <ArchiveRestore aria-hidden size={16} />
+                  {t.restore}
+                </ActionButton>
+                <DeleteHabit id={habit.id} name={habit.name} dict={dict} offerArchive={false} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

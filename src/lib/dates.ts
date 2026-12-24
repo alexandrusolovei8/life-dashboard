@@ -56,6 +56,31 @@ export function startOfMonth(day: ISODay): ISODay {
   return `${day.slice(0, 7)}-01`;
 }
 
+/** True only for real calendar days written as YYYY-MM-DD ("2026-02-30" is not one). */
+export function isValidDay(value: unknown): value is ISODay {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return value >= "1900-01-01" && fromUTC(toUTC(value)) === value;
+}
+
+export function isMonthEnd(day: ISODay): boolean {
+  return addDays(day, 1).endsWith("-01");
+}
+
+/**
+ * The same day `months` months away. Month ends stay month ends
+ * (30 Nov −1 → 31 Oct), and days that don't exist are clamped
+ * (31 May −3 → 28 Feb).
+ */
+export function shiftMonthsSameDay(day: ISODay, months: number): ISODay {
+  const [y, m, d] = day.split("-").map(Number);
+  const index = y * 12 + (m - 1) + months;
+  const year = Math.floor(index / 12);
+  const month = index - year * 12; // 0-11
+  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const target = isMonthEnd(day) ? length : Math.min(d, length);
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(target).padStart(2, "0")}`;
+}
+
 export function formatDay(day: ISODay, locale: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(toUTC(day));
 }

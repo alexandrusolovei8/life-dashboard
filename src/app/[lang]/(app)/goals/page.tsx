@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { ActionButton, ConfirmButton } from "@/components/action-button";
+import { ActionForm } from "@/components/action-form";
 import { Progress } from "@/components/progress";
 import { SubmitButton } from "@/components/submit-button";
 import { Empty, PageHeader, Skeleton } from "@/components/ui";
@@ -23,7 +25,7 @@ export default async function GoalsPage() {
     <>
       <PageHeader title={t.title} />
 
-      <form action={createGoal} className="mb-8 grid gap-3 rounded-2xl border border-rule bg-sheet p-4 sm:grid-cols-[1fr_auto_auto]">
+      <ActionForm action={createGoal} className="mb-8 grid gap-3 rounded-2xl border border-hairline bg-sheet p-4 sm:grid-cols-[1fr_auto_auto]">
         <label className="sr-only" htmlFor="goal-title">
           {t.placeholder}
         </label>
@@ -36,7 +38,7 @@ export default async function GoalsPage() {
           <Plus aria-hidden size={18} />
           {dict.common.add}
         </SubmitButton>
-      </form>
+      </ActionForm>
 
       <Suspense fallback={<Skeleton rows={3} />}>
         <GoalList />
@@ -58,7 +60,7 @@ async function GoalList() {
       {goals.map((goal) => {
         const due = countdown(goal.target_date, today, t);
         return (
-          <li key={goal.id} className="flex flex-col gap-4 rounded-2xl border border-rule bg-sheet p-5">
+          <li key={goal.id} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-hairline bg-sheet p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight">{goal.title}</h2>
@@ -69,11 +71,16 @@ async function GoalList() {
                   </p>
                 )}
               </div>
-              <form action={deleteGoal.bind(null, goal.id)}>
-                <button type="submit" className="btn-quiet" aria-label={`${dict.common.delete}: ${goal.title}`}>
-                  <Trash2 aria-hidden size={16} />
-                </button>
-              </form>
+              <ConfirmButton
+                action={deleteGoal.bind(null, goal.id)}
+                label={`${dict.common.delete}: ${goal.title}`}
+                title={fill(t.deleteTitle, { name: goal.title })}
+                body={t.deleteBody}
+                confirm={dict.common.delete}
+                cancel={dict.feedback.cancel}
+              >
+                <Trash2 aria-hidden size={16} />
+              </ConfirmButton>
             </div>
 
             {goal.total > 0 ? (
@@ -88,38 +95,38 @@ async function GoalList() {
             {goal.milestones.length > 0 && (
               <ul>
                 {goal.milestones.map((m) => (
-                  <li key={m.id} className="group flex items-center gap-3 border-b border-rule py-2 last:border-b-0">
-                    <form action={setMilestoneDone.bind(null, m.id, !m.done)}>
-                      <button
-                        type="submit"
-                        aria-pressed={m.done}
-                        aria-label={m.title}
+                  <li key={m.id} className="group flex items-center gap-3 border-b border-hairline py-1 last:border-b-0">
+                    <ActionButton
+                      action={setMilestoneDone.bind(null, m.id, !m.done)}
+                      label={`${m.done ? dict.tasks.markPending : dict.tasks.markDone}: ${m.title}`}
+                      className="grid size-11 place-items-center"
+                    >
+                      <span
                         className={`grid size-5 place-items-center rounded-md border-2 ${m.done ? "border-jade bg-jade text-on-accent" : "border-rule hover:border-jade"}`}
                       >
                         {m.done && <Check aria-hidden size={12} strokeWidth={3} />}
-                      </button>
-                    </form>
+                      </span>
+                    </ActionButton>
                     <span className={`flex-1 ${m.done ? "text-ink-soft line-through" : ""}`}>{m.title}</span>
-                    <form action={deleteMilestone.bind(null, m.id)}>
-                      <button
-                        type="submit"
-                        aria-label={`${dict.common.delete}: ${m.title}`}
-                        className="btn-quiet opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
-                      >
-                        <Trash2 aria-hidden size={14} />
-                      </button>
-                    </form>
+                    <ActionButton
+                      action={deleteMilestone.bind(null, m.id)}
+                      done={dict.common.deleted}
+                      label={`${dict.common.delete}: ${m.title}`}
+                      className="btn-quiet opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <Trash2 aria-hidden size={14} />
+                    </ActionButton>
                   </li>
                 ))}
               </ul>
             )}
 
-            <form action={addMilestone.bind(null, goal.id)} className="mt-auto flex gap-2">
-              <input name="title" className="field" placeholder={t.milestonePlaceholder} aria-label={t.milestonePlaceholder} maxLength={160} required />
+            <ActionForm action={addMilestone.bind(null, goal.id)} className="mt-auto flex flex-wrap gap-2">
+              <input name="title" className="field min-w-0 flex-1" placeholder={t.milestonePlaceholder} aria-label={t.milestonePlaceholder} maxLength={160} required />
               <SubmitButton className="btn shrink-0" aria-label={t.addMilestone}>
                 <Plus aria-hidden size={18} />
               </SubmitButton>
-            </form>
+            </ActionForm>
           </li>
         );
       })}

@@ -7,11 +7,16 @@ import { isCurrency } from "./currency";
  * currency and normalise the number ourselves.
  */
 
+// Prefixed dollar signs come first: every one of them also contains a plain "$"
 const SYMBOLS: [RegExp, string][] = [
   [/US\$/i, "USD"],
   [/HK\$/i, "HKD"],
   [/MX\$/i, "MXN"],
-  [/S\$/i, "SGD"],
+  [/NT\$/i, "TWD"],
+  [/(?<![A-Z])(A|AU)\$/i, "AUD"],
+  [/(?<![A-Z])(C|CA)\$/i, "CAD"],
+  [/(?<![A-Z])(R|BR)\$/i, "BRL"],
+  [/(?<![A-Z])(S|SG)\$/i, "SGD"],
   [/CN¥|CN￥|RMB|元/i, "CNY"],
   [/JP¥/i, "JPY"],
   [/€/, "EUR"],

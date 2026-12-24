@@ -57,7 +57,7 @@ export function Upcoming({
         <li key={i.id}>
           <Link
             href={`/${locale}/calendar?month=${i.date.slice(0, 7)}&day=${i.date}`}
-            className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-paper"
+            className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-2 hover:bg-paper"
           >
             <Marker kind={i.kind} task={i.task} />
             <span className="min-w-0 flex-1">

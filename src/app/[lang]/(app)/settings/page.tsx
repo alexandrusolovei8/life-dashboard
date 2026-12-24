@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Trash2 } from "lucide-react";
+import { ConfirmButton } from "@/components/action-button";
+import { ThemeToggle } from "@/components/theme";
 import { PageHeader, Panel, Skeleton } from "@/components/ui";
 import { fill } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
@@ -24,6 +26,11 @@ export default async function SettingsPage() {
           <Suspense fallback={<Skeleton rows={2} />}>
             <Settings />
           </Suspense>
+        </Panel>
+        <Panel title={dict.theme.label}>
+          <div className="max-w-xs">
+            <ThemeToggle t={dict.theme} />
+          </div>
         </Panel>
         <Panel title={dict.applePay.title}>
           <p className="mb-6 max-w-prose text-ink-soft">{dict.applePay.lead}</p>
@@ -75,7 +82,7 @@ async function ApplePay() {
         {keys?.length ? (
           <ul>
             {keys.map((k) => (
-              <li key={k.id} className="flex items-center gap-3 border-b border-rule py-2.5 last:border-b-0">
+              <li key={k.id} className="flex items-center gap-3 border-b border-hairline py-2.5 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{k.name}</p>
                   <p className="text-xs text-ink-soft">
@@ -83,11 +90,16 @@ async function ApplePay() {
                     {k.last_used_at ? fill(t.lastUsed, { date: when(k.last_used_at) }) : t.neverUsed}
                   </p>
                 </div>
-                <form action={revokeApiKey.bind(null, k.id)}>
-                  <button type="submit" className="btn-quiet" aria-label={`${t.revoke}: ${k.name}`} title={t.revoke}>
-                    <Trash2 aria-hidden size={16} />
-                  </button>
-                </form>
+                <ConfirmButton
+                  action={revokeApiKey.bind(null, k.id)}
+                  label={`${t.revoke}: ${k.name}`}
+                  title={fill(t.revokeTitle, { name: k.name })}
+                  body={t.revokeBody}
+                  confirm={t.revoke}
+                  cancel={dict.feedback.cancel}
+                >
+                  <Trash2 aria-hidden size={16} />
+                </ConfirmButton>
               </li>
             ))}
           </ul>

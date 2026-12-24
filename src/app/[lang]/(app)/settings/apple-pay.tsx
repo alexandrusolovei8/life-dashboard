@@ -55,7 +55,9 @@ export function ApplePaySetup({ endpoint, t }: { endpoint: string; t: Dictionary
             <Copyable value={state.token} t={t} />
           </div>
         )}
-        {state && !state.ok && <p className="rounded-lg bg-cinnabar-soft px-3 py-2 text-sm">{t.createFailed}</p>}
+        {state && !state.ok && (
+          <p className="rounded-lg bg-cinnabar-soft px-3 py-2 text-sm">{state.demo ? t.demoUnavailable : t.createFailed}</p>
+        )}
       </div>
 
       <section>
@@ -76,7 +78,7 @@ export function ApplePaySetup({ endpoint, t }: { endpoint: string; t: Dictionary
         <p className="mt-2 text-sm text-ink-soft">{t.note}</p>
       </section>
 
-      <section className="border-t border-rule pt-6">
+      <section className="border-t border-hairline pt-6">
         <h3 className="mb-1 font-semibold">{t.manualTitle}</h3>
         <p className="mb-3 text-sm text-ink-soft">{t.manualLead}</p>
         <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
