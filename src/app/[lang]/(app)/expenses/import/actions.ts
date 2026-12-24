@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { rateToBase, roundMoney } from "@/lib/currency";
+import { isValidDay } from "@/lib/dates";
 import { isCategory } from "@/lib/expenses";
 import { getRates } from "@/lib/rates";
 import { requireUser } from "@/lib/session";
@@ -21,7 +22,7 @@ export type CancelledRef = { source: Source; externalId: string };
 
 export type ImportOutcome =
   | { ok: true; inserted: number; updated: number; removed: number; unchanged: number }
-  | { ok: false };
+  | { ok: false; demo?: boolean };
 
 const MAX_ROWS = 5000;
 const CHUNK = 200;
@@ -44,7 +45,7 @@ export async function importExpenses(rows: ImportRow[], cancelled: CancelledRef[
     (r) =>
       isSource(r.source) &&
       validId(r.externalId) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(r.spentOn) &&
+      isValidDay(r.spentOn) &&
       typeof r.description === "string" &&
       Number.isFinite(r.amount) &&
       r.amount > 0 &&
@@ -53,7 +54,9 @@ export async function importExpenses(rows: ImportRow[], cancelled: CancelledRef[
   const gone = cancelled.filter((c) => isSource(c.source) && validId(c.externalId));
   if (valid.length === 0 && gone.length === 0) return { ok: false };
 
-  const { supabase, userId, baseCurrency } = await requireUser();
+  const { supabase, userId, baseCurrency, demo } = await requireUser();
+  // The demo keeps its changes in cookies, which can't hold a whole bill
+  if (demo) return { ok: false, demo: true };
 
   // What's already stored for these orders
   type Existing = { id: string; source: string; external_id: string; amount: number; rate_to_base: number };

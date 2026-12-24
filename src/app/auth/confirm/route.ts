@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { DEMO_COOKIE } from "@/lib/demo/constants";
 import { createClient } from "@/lib/supabase/server";
 
 /** Handles the link in Supabase's confirmation email. */
@@ -12,7 +13,11 @@ export async function GET(request: NextRequest) {
   if (tokenHash && type) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(new URL(`/${locale}`, request.url));
+    if (!error) {
+      const response = NextResponse.redirect(new URL(`/${locale}`, request.url));
+      response.cookies.delete(DEMO_COOKIE);
+      return response;
+    }
   }
 
   return NextResponse.redirect(new URL(`/${locale}/login?error=generic`, request.url));

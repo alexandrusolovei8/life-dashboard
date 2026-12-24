@@ -1,6 +1,6 @@
 import type { Expense } from "./supabase/database.types";
 import { rateToBase, type Rates } from "./currency";
-import { addDays, startOfMonth, type ISODay } from "./dates";
+import { addDays, shiftMonthsSameDay, startOfMonth, type ISODay } from "./dates";
 
 export const CATEGORIES = [
   "food",
@@ -35,9 +35,7 @@ export function monthWindows(today: ISODay) {
   const thisMonth = startOfMonth(today);
   const lastMonth = startOfMonth(addDays(thisMonth, -1));
   // Same point in the previous month, for a fair month-to-date comparison
-  const dayOfMonth = Number(today.slice(8, 10));
-  const lastMonthSameDay = addDays(lastMonth, dayOfMonth - 1);
-  return { thisMonth, lastMonth, lastMonthSameDay: lastMonthSameDay < thisMonth ? lastMonthSameDay : addDays(thisMonth, -1) };
+  return { thisMonth, lastMonth, lastMonthSameDay: shiftMonthsSameDay(today, -1) };
 }
 
 export function summarize(expenses: Expense[], today: ISODay, base: string, rates: Rates) {
@@ -86,9 +84,10 @@ function shiftMonths(day: ISODay, months: number): ISODay {
 }
 
 /**
- * The days a period covers, plus the comparable stretch before it.
- * "This month" is compared with the same days of last month, so a
- * half-finished month isn't measured against a whole one.
+ * The days a period covers, plus the comparable stretch before it. The
+ * previous stretch always ends at the same point as the current one
+ * ("this month" on the 14th is compared with the 1st–14th of last month),
+ * so a half-finished period isn't measured against a whole one.
  */
 export function periodRange(period: Period, today: ISODay) {
   const thisMonth = startOfMonth(today);
@@ -103,12 +102,12 @@ export function periodRange(period: Period, today: ISODay) {
     }
     case "3m": {
       const from = shiftMonths(thisMonth, -2);
-      return { from, to: today, prevFrom: shiftMonths(thisMonth, -5), prevTo: addDays(from, -1) };
+      return { from, to: today, prevFrom: shiftMonths(thisMonth, -5), prevTo: shiftMonthsSameDay(today, -3) };
     }
     case "year": {
       const from = `${today.slice(0, 4)}-01-01`;
       const prevFrom = `${Number(today.slice(0, 4)) - 1}-01-01`;
-      const prevTo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+      const prevTo = shiftMonthsSameDay(today, -12);
       return { from, to: today, prevFrom, prevTo };
     }
   }
@@ -186,4 +185,24 @@ export function monthlyTotals(
     if (totals.has(key)) totals.set(key, totals.get(key)! + valueInBase(e, base, rates));
   }
   return keys.map((month) => ({ month, amount: totals.get(month)! }));
+}
+
+/** Case- and accent-insensitive match on the description or the category's name. */
+export function searchExpenses<T extends Pick<Expense, "description" | "category">>(
+  expenses: T[],
+  query: string,
+  labels: Record<string, string>,
+): T[] {
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const wanted = fold(query.trim());
+  if (!wanted) return expenses;
+  return expenses.filter((e) => fold(`${e.description} ${labels[e.category] ?? e.category}`).includes(wanted));
+}
+
+/** "12,50" or "12.50" → 12.5; anything else (including zero) → null. */
+export function parseAmountInput(value: unknown): number | null {
+  const text = String(value ?? "").trim();
+  if (!/^\d{1,9}([.,]\d{1,2})?$/.test(text)) return null;
+  const amount = Number(text.replace(",", "."));
+  return amount > 0 ? amount : null;
 }

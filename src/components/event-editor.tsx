@@ -6,21 +6,28 @@ import { deleteEvent, updateEvent } from "@/app/[lang]/(app)/calendar/actions";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { EVENT_KINDS } from "@/lib/calendar";
 import type { CalendarEvent } from "@/lib/supabase/database.types";
+import { ActionForm } from "./action-form";
+import { Modal } from "./modal";
+import { SubmitButton } from "./submit-button";
+import { useToast } from "./toast";
 
 /** Edit or delete a calendar event in a dialog. Opens from its title or the pencil. */
 export function EventEditor({
   event,
   t,
   saveLabel,
+  deletedLabel,
   children,
 }: {
   event: CalendarEvent;
   t: Dictionary["calendar"];
   saveLabel: string;
+  deletedLabel: string;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [pending, startTransition] = useTransition();
+  const [deleting, startDeleting] = useTransition();
+  const toast = useToast();
   const open = () => dialog.current?.showModal();
   const close = () => dialog.current?.close();
 
@@ -33,28 +40,13 @@ export function EventEditor({
         type="button"
         onClick={open}
         aria-label={fill(t.editEventLabel, { title: event.title })}
-        className="btn-quiet opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+        className="btn-quiet opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
       >
         <Pencil aria-hidden size={16} />
       </button>
 
-      <dialog
-        ref={dialog}
-        aria-labelledby={`event-${event.id}`}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-rule bg-sheet p-0 text-ink backdrop:bg-ink/40"
-        onClick={(e) => {
-          if (e.target === dialog.current) close();
-        }}
-      >
-        <form
-          className="flex flex-col gap-4 p-5"
-          action={(formData) =>
-            startTransition(async () => {
-              await updateEvent(event.id, formData);
-              close();
-            })
-          }
-        >
+      <Modal ref={dialog} labelledBy={`event-${event.id}`}>
+        <ActionForm action={updateEvent.bind(null, event.id)} reset={false} onSuccess={close} className="flex flex-col gap-4">
           <h2 id={`event-${event.id}`} className="text-lg font-semibold tracking-tight">
             {t.editEvent}
           </h2>
@@ -63,11 +55,13 @@ export function EventEditor({
             <button
               type="button"
               className="btn-quiet text-cinnabar hover:text-cinnabar"
-              disabled={pending}
+              disabled={deleting}
               onClick={() =>
-                startTransition(async () => {
-                  await deleteEvent(event.id);
+                startDeleting(async () => {
+                  const result = await deleteEvent(event.id).catch(() => ({ error: "delete_failed" as const, undo: undefined }));
+                  if (result.error) return toast.error(result.error);
                   close();
+                  if (result.undo) toast.undoable(deletedLabel, result.undo);
                 })
               }
             >
@@ -78,13 +72,11 @@ export function EventEditor({
               <button type="button" className="btn-quiet" onClick={close}>
                 {t.cancel}
               </button>
-              <button type="submit" className="btn" disabled={pending} aria-busy={pending}>
-                {saveLabel}
-              </button>
+              <SubmitButton>{saveLabel}</SubmitButton>
             </div>
           </div>
-        </form>
-      </dialog>
+        </ActionForm>
+      </Modal>
     </>
   );
 }

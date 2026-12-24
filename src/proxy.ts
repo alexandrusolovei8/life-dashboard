@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, hasLocale, type Locale } from "@/i18n/dictionaries";
+import { DEMO_COOKIE } from "@/lib/demo/constants";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 const LOCALE_COOKIE = "NEXT_LOCALE";
@@ -22,6 +23,9 @@ function preferredLocale(request: NextRequest): Locale {
  * 1. Adds the language prefix (/es, /en) when it's missing.
  * 2. Refreshes the Supabase session cookie.
  * 3. Sends signed-out visitors to the login page, and signed-in ones away from it.
+ *
+ * Demo visitors have no Supabase session and never contact Supabase, so the
+ * demo keeps working even when the project is paused or not configured.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -29,6 +33,9 @@ export async function proxy(request: NextRequest) {
 
   // The API authenticates with personal keys, not with the session cookie
   if (pathname.startsWith("/api/") || pathname === "/manifest.webmanifest") return NextResponse.next();
+
+  // The demo's entry point picks the language itself
+  if (pathname === "/demo") return NextResponse.next();
 
   // Email confirmation links land on /auth/confirm, outside the language prefix
   const isAuthRoute = pathname.startsWith("/auth/");
@@ -38,6 +45,16 @@ export async function proxy(request: NextRequest) {
     url.pathname = `/${preferredLocale(request)}${pathname === "/" ? "" : pathname}`;
     return NextResponse.redirect(url);
   }
+
+  const rememberLocale = (response: NextResponse) => {
+    if (!isAuthRoute && request.cookies.get(LOCALE_COOKIE)?.value !== segment) {
+      response.cookies.set(LOCALE_COOKIE, segment, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    }
+    return response;
+  };
+
+  // Demo pages only show sample data, so there's no session to check
+  if (request.cookies.get(DEMO_COOKIE)?.value === "1") return rememberLocale(NextResponse.next({ request }));
 
   let response = NextResponse.next({ request });
   const { url: supabaseUrl, key } = supabaseEnv();
@@ -77,10 +94,7 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && !isLoginPage) return redirectTo(`/${locale}/login`);
   if (signedIn && isLoginPage) return redirectTo(`/${locale}`);
 
-  if (request.cookies.get(LOCALE_COOKIE)?.value !== locale) {
-    response.cookies.set(LOCALE_COOKIE, locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-  }
-  return response;
+  return rememberLocale(response);
 }
 
 export const config = {

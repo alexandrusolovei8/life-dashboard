@@ -1,7 +1,9 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/dictionaries";
+import { DEMO_COOKIE, DEMO_OPS_COOKIES } from "@/lib/demo/constants";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; notice?: string } | null;
@@ -50,7 +52,19 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
       .eq("timezone", "UTC");
   }
 
+  await leaveDemo();
   redirect(`/${locale}`);
+}
+
+async function leaveDemo() {
+  const cookieStore = await cookies();
+  for (const name of [DEMO_COOKIE, ...DEMO_OPS_COOKIES]) cookieStore.delete(name);
+}
+
+/** Ends the demo and forgets the visitor's changes to the sample data. */
+export async function exitDemo(formData: FormData) {
+  await leaveDemo();
+  redirect(`/${localeFrom(formData)}/login`);
 }
 
 export async function signOut(formData: FormData) {

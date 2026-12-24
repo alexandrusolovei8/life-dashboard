@@ -21,7 +21,7 @@ export default async function ImportPage() {
           <Importer locale={locale} intl={intlLocale(locale)} t={t} categories={dict.expenses.categories} />
         </div>
 
-        <aside className="flex flex-col gap-3 rounded-2xl border border-rule p-5 text-sm">
+        <aside className="flex flex-col gap-3 rounded-2xl border border-hairline p-5 text-sm">
           <h2 className="text-lg font-semibold tracking-tight">{t.howTo}</h2>
           <p>{t.alipaySteps}</p>
           <p>{t.wechatSteps}</p>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState } from "react";
+import { ActionForm } from "@/components/action-form";
+import { SubmitButton } from "@/components/submit-button";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { CURRENCIES } from "@/lib/currency";
 import { updateSettings } from "./actions";
@@ -18,10 +20,10 @@ export function SettingsForm({
   t: Dictionary["settings"];
   saveLabel: string;
 }) {
-  const [state, action, pending] = useActionState(updateSettings, { saved: false });
+  const [saved, setSaved] = useState(false);
 
   return (
-    <form action={action} className="flex max-w-lg flex-col gap-6">
+    <ActionForm action={updateSettings} reset={false} onSuccess={() => setSaved(true)} className="flex max-w-lg flex-col gap-6">
       <label className="flex flex-col gap-1.5">
         <span className="font-medium">{t.baseCurrency}</span>
         <select name="base_currency" defaultValue={baseCurrency} className="field" aria-describedby="currency-help">
@@ -47,13 +49,11 @@ export function SettingsForm({
       </label>
 
       <div className="flex items-center gap-4">
-        <button type="submit" className="btn" disabled={pending} aria-busy={pending}>
-          {saveLabel}
-        </button>
+        <SubmitButton>{saveLabel}</SubmitButton>
         <p aria-live="polite" className="text-sm font-medium text-jade">
-          {state.saved && !pending ? t.saved : ""}
+          {saved ? t.saved : ""}
         </p>
       </div>
-    </form>
+    </ActionForm>
   );
 }

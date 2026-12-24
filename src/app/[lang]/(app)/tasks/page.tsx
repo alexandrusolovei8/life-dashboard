@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
+import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { TaskRow } from "@/components/task-row";
 import { Empty, PageHeader, Panel, Skeleton } from "@/components/ui";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
+import { must } from "@/lib/paginate";
 import { getSession } from "@/lib/session";
 import type { Task } from "@/lib/supabase/database.types";
 import { createTask } from "./actions";
@@ -21,7 +23,7 @@ export default async function TasksPage() {
     <>
       <PageHeader title={t.title} />
 
-      <form action={createTask} className="mb-8 grid gap-3 rounded-2xl border border-rule bg-sheet p-4 sm:grid-cols-[1fr_auto_auto_auto]">
+      <ActionForm action={createTask} className="mb-8 grid gap-3 rounded-2xl border border-hairline bg-sheet p-4 sm:grid-cols-[1fr_auto_auto_auto]">
         <label className="sr-only" htmlFor="task-title">
           {t.placeholder}
         </label>
@@ -41,7 +43,7 @@ export default async function TasksPage() {
           <Plus aria-hidden size={18} />
           {dict.common.add}
         </SubmitButton>
-      </form>
+      </ActionForm>
 
       <Suspense
         fallback={
@@ -61,15 +63,16 @@ async function TaskLists() {
   const t = dict.tasks;
   const intl = intlLocale(locale);
 
-  const [{ data: pending }, { data: done }] = await Promise.all([
+  const [pending, done] = await Promise.all([
     supabase
       .from("tasks")
       .select("*")
       .eq("done", false)
       .order("due_date", { ascending: true, nullsFirst: false })
       .order("priority", { ascending: true })
-      .order("created_at", { ascending: true }),
-    supabase.from("tasks").select("*").eq("done", true).order("completed_at", { ascending: false }).limit(20),
+      .order("created_at", { ascending: true })
+      .then(must),
+    supabase.from("tasks").select("*").eq("done", true).order("completed_at", { ascending: false }).limit(20).then(must),
   ]);
 
   return (
@@ -78,7 +81,7 @@ async function TaskLists() {
         {pending?.length ? (
           <ul>
             {pending.map((task: Task) => (
-              <TaskRow key={task.id} task={task} today={today} dict={dict} intl={intl} />
+              <TaskRow key={task.id} task={task} today={today} t={t} common={dict.common} intl={intl} />
             ))}
           </ul>
         ) : (
@@ -90,7 +93,7 @@ async function TaskLists() {
         {done?.length ? (
           <ul>
             {done.map((task: Task) => (
-              <TaskRow key={task.id} task={task} today={today} dict={dict} intl={intl} />
+              <TaskRow key={task.id} task={task} today={today} t={t} common={dict.common} intl={intl} />
             ))}
           </ul>
         ) : (

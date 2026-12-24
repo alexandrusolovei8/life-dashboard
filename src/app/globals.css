@@ -4,13 +4,18 @@
  * Palette: cool celadon paper, blue-black ink, jade for actions and
  * progress, and cinnabar reserved for the habit "seal" stamps and
  * anything overdue. Dark mode is its own set of steps, not an inversion.
+ *
+ * Two line colours: --rule outlines things you can act on (inputs, unstamped
+ * seals, checkboxes) and keeps at least 3:1 against --sheet; --hairline only
+ * separates and decorates.
  */
 :root {
   --paper: #edf1ef;
   --sheet: #fafbfa;
   --ink: #1b2230;
   --ink-soft: #586273;
-  --rule: #cdd5d2;
+  --rule: #7f8d88;
+  --hairline: #cdd5d2;
   --jade: #2d6e62;
   --jade-strong: #22564c;
   --jade-soft: #d6e6e1;
@@ -20,13 +25,15 @@
   color-scheme: light;
 }
 
+/* The device's setting, unless Light was chosen */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #121715;
     --sheet: #1a201e;
     --ink: #e6ebe9;
     --ink-soft: #9aa5a1;
-    --rule: #2f3936;
+    --rule: #65756f;
+    --hairline: #2f3936;
     --jade: #6fb3a3;
     --jade-strong: #8cc7b9;
     --jade-soft: #20332e;
@@ -37,12 +44,30 @@
   }
 }
 
+/* Dark chosen by hand: the same steps */
+:root[data-theme="dark"] {
+  --paper: #121715;
+  --sheet: #1a201e;
+  --ink: #e6ebe9;
+  --ink-soft: #9aa5a1;
+  --rule: #65756f;
+  --hairline: #2f3936;
+  --jade: #6fb3a3;
+  --jade-strong: #8cc7b9;
+  --jade-soft: #20332e;
+  --cinnabar: #e2685a;
+  --cinnabar-soft: #3a2220;
+  --on-accent: #10140f;
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-sheet: var(--sheet);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-rule: var(--rule);
+  --color-hairline: var(--hairline);
   --color-jade: var(--jade);
   --color-jade-strong: var(--jade-strong);
   --color-jade-soft: var(--jade-soft);
@@ -161,7 +186,8 @@ body {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--on-accent) 35%, transparent);
   transform: rotate(-4deg);
 }
-.seal[data-on="true"]:nth-child(even) {
+/* Alternate the tilt, like stamps pressed by hand */
+:nth-child(even) .seal[data-on="true"] {
   transform: rotate(3deg);
 }
 .seal[data-today="true"]:not([data-on="true"]) {
@@ -171,6 +197,38 @@ button.seal:hover:not([data-on="true"]) {
   border-style: solid;
   border-color: var(--cinnabar);
 }
+}
+
+/* The large amount field in Quick Add */
+.field.field-xl {
+  min-height: 3.5rem;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+/* Fingers need bigger targets than a mouse pointer */
+@media (pointer: coarse) {
+  .btn,
+  .btn-quiet,
+  .field {
+    min-height: 2.75rem;
+  }
+  .btn-quiet {
+    min-width: 2.75rem;
+  }
+  .seal {
+    width: min(100%, 2.75rem);
+    height: 2.75rem;
+  }
+}
+
+/* iOS zooms the page on focusing a field with text under 16px */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not(.field-xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

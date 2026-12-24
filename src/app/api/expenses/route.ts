@@ -29,6 +29,7 @@ const messages = {
     unauthorized: "La clave no es válida. Genera una nueva en Ajustes del panel.",
     badAmount: "No se ha podido leer el importe del pago.",
     badCurrency: (c: string) => `La moneda ${c} no está disponible en el panel.`,
+    approximate: "(cambio aproximado)",
     failed: "No se pudo guardar el gasto. Inténtalo de nuevo.",
   },
   en: {
@@ -37,6 +38,7 @@ const messages = {
     unauthorized: "That key isn't valid. Create a new one in the dashboard's Settings.",
     badAmount: "The payment amount couldn't be read.",
     badCurrency: (c: string) => `${c} isn't available in the dashboard.`,
+    approximate: "(approximate exchange rate)",
     failed: "The expense couldn't be saved. Try again.",
   },
 };
@@ -86,7 +88,7 @@ export async function POST(request: NextRequest) {
   const merchant = typeof body.merchant === "string" && body.merchant.trim() ? body.merchant.trim().slice(0, 160) : "Apple Pay";
   const category = resolveCategory(body.category) ?? categorize({ counterparty: merchant });
 
-  const { rates } = await getRates(profile.base_currency);
+  const { rates, live } = await getRates(profile.base_currency);
   const rate = rateToBase(rates, parsed.currency);
   const amount = roundMoney(parsed.amount);
   const now = new Date();
@@ -108,7 +110,8 @@ export async function POST(request: NextRequest) {
   if (error || !data) return reply(500, false, t.failed);
 
   const locale = body.lang === "en" ? "en-GB" : "es-ES";
-  const what = `${merchant} · ${formatMoney(amount, parsed.currency, locale)}`;
+  const approximate = live || parsed.currency === profile.base_currency ? "" : ` ${t.approximate}`;
+  const what = `${merchant} · ${formatMoney(amount, parsed.currency, locale)}${approximate}`;
   return reply(data.inserted ? 201 : 200, true, data.inserted ? t.saved(what) : t.repeated(what));
 }
 

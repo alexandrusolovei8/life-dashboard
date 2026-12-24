@@ -38,9 +38,9 @@ describe("periodRange", () => {
     expect(periodRange("month", today)).toEqual({ from: "2026-12-01", to: today, prevFrom: "2026-11-01", prevTo: "2026-11-14" });
   });
 
-  it("covers whole months for last month and three months", () => {
+  it("covers whole months for last month, and equal stretches for three months", () => {
     expect(periodRange("last-month", today)).toMatchObject({ from: "2026-11-01", to: "2026-11-30", prevFrom: "2026-10-01", prevTo: "2026-10-31" });
-    expect(periodRange("3m", today)).toMatchObject({ from: "2026-10-01", to: today, prevFrom: "2026-07-01", prevTo: "2026-09-30" });
+    expect(periodRange("3m", today)).toMatchObject({ from: "2026-10-01", to: today, prevFrom: "2026-07-01", prevTo: "2026-09-14" });
   });
 
   it("handles January and year boundaries", () => {

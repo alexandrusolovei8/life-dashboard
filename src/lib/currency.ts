@@ -13,6 +13,10 @@ export const CURRENCIES = [
   "RON",
   "CHF",
   "MXN",
+  "AUD",
+  "CAD",
+  "TWD",
+  "BRL",
 ] as const;
 
 export type Currency = (typeof CURRENCIES)[number];
@@ -43,6 +47,10 @@ export const FALLBACK_EUR_RATES: Rates = {
   RON: 4.97,
   CHF: 0.95,
   MXN: 19.5,
+  AUD: 1.65,
+  CAD: 1.5,
+  TWD: 35,
+  BRL: 6.0,
 };
 
 /** Re-express EUR-based rates against another base currency. */

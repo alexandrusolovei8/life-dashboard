@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { CategoryBars } from "@/components/category-bars";
-import { HabitStrip } from "@/components/habit-strip";
+import { HabitTracker } from "@/components/habit-tracker";
 import { Progress } from "@/components/progress";
 import { TaskRow } from "@/components/task-row";
 import { Upcoming } from "@/components/calendar-items";
@@ -9,12 +9,46 @@ import { Empty, Panel, Skeleton } from "@/components/ui";
 import { fill } from "@/i18n/dictionaries";
 import { getDictionary, getLocale, intlLocale } from "@/i18n/server";
 import { formatMoney } from "@/lib/currency";
-import { addDays, formatDay } from "@/lib/dates";
+import { addDays, diffDays, formatDay } from "@/lib/dates";
 import { monthWindows, summarize } from "@/lib/expenses";
 import { countdown, getGoalsWithMilestones } from "@/lib/goals";
+import { stripDays } from "@/lib/day-labels";
 import { getHabitsWithStats } from "@/lib/habits";
+import { must } from "@/lib/paginate";
+import { getExpenses } from "@/lib/queries";
 import { getRates } from "@/lib/rates";
 import { getSession } from "@/lib/session";
+
+// Each of these is needed by the summary strip and by its own panel: cache()
+// makes one request share a single query.
+const activeHabits = cache(async () => {
+  const { supabase, today } = await getSession();
+  return (await getHabitsWithStats(supabase, today)).filter((h) => !h.archived);
+});
+
+const dueTasks = cache(async () => {
+  const { supabase, today } = await getSession();
+  return must(await supabase.from("tasks").select("*").eq("done", false).lte("due_date", today).order("due_date").order("priority")) ?? [];
+});
+
+const monthSummary = cache(async () => {
+  const { supabase, today, baseCurrency } = await getSession();
+  const [rows, { rates, live }] = await Promise.all([getExpenses(supabase, monthWindows(today).lastMonth, today), getRates(baseCurrency)]);
+  return { ...summarize(rows, today, baseCurrency, rates), live };
+});
+
+const nextEvents = cache(async () => {
+  const { supabase, today } = await getSession();
+  const { data } = await supabase
+    .from("events")
+    .select("*")
+    .gte("date", today)
+    .lte("date", addDays(today, 30))
+    .order("date")
+    .order("start_time", { nullsFirst: true })
+    .limit(5);
+  return data ?? [];
+});
 
 export default async function OverviewPage() {
   const dict = await getDictionary();
@@ -27,15 +61,19 @@ export default async function OverviewPage() {
 
   return (
     <>
-      <header className="mb-8">
+      <header className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{dict.overview.title}</h1>
         <Suspense fallback={<p className="h-6" />}>
           <TodayDate />
         </Suspense>
       </header>
 
+      <Suspense fallback={<div className="mb-6 h-24 animate-pulse rounded-2xl bg-hairline/50 motion-reduce:animate-none" aria-hidden />}>
+        <Summary />
+      </Suspense>
+
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Panel title={dict.overview.habitsToday} action={seeAll("/habits")}>
             <Suspense fallback={<Skeleton rows={2} />}>
               <HabitsToday />
@@ -48,7 +86,7 @@ export default async function OverviewPage() {
           </Panel>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Panel title={dict.overview.spentThisMonth} action={seeAll("/expenses")}>
             <Suspense fallback={<Skeleton rows={3} />}>
               <MonthSpending />
@@ -76,28 +114,80 @@ async function TodayDate() {
   return <p className="mt-1 text-lg text-ink-soft first-letter:uppercase">{text}</p>;
 }
 
+/** Four numbers that answer "how is today going?" at a glance. */
+async function Summary() {
+  const [dict, locale, { today, baseCurrency }, habits, tasks, month, events] = await Promise.all([
+    getDictionary(),
+    getLocale(),
+    getSession(),
+    activeHabits(),
+    dueTasks(),
+    monthSummary(),
+    nextEvents(),
+  ]);
+  const t = dict.kpi;
+  const intl = intlLocale(locale);
+  const stamped = habits.filter((h) => h.logged.has(today)).length;
+  const overdue = tasks.filter((task) => task.due_date && task.due_date < today).length;
+  const next = events[0];
+  const inDays = next ? diffDays(today, next.date) : 0;
+  const delta =
+    month.change === null
+      ? t.noComparison
+      : `${month.change > 0 ? "▲" : "▼"} ${new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 0 }).format(
+          Math.abs(month.change),
+        )} ${t.vsLastMonth}`;
+
+  const tiles = [
+    { href: "/habits", label: t.habits, value: habits.length ? `${stamped}/${habits.length}` : "—", note: t.habitsNote },
+    { href: "/tasks", label: t.tasks, value: String(tasks.length), note: fill(dict.overview.overdue, { n: overdue }), alert: overdue > 0 },
+    { href: "/expenses", label: t.spend, value: formatMoney(month.total, baseCurrency, intl), note: delta },
+    {
+      href: next ? `/calendar?month=${next.date.slice(0, 7)}&day=${next.date}` : "/calendar",
+      label: t.next,
+      value: next ? next.title : t.nothing,
+      note: next
+        ? `${inDays === 0 ? dict.calendar.today : inDays === 1 ? dict.calendar.tomorrow : fill(dict.calendar.inDays, { n: inDays })} · ${formatDay(next.date, intl, { day: "numeric", month: "short" })}`
+        : "",
+      text: Boolean(next),
+    },
+  ];
+
+  return (
+    <ul className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map((tile) => (
+        <li key={tile.label} className="min-w-0">
+          <Link
+            href={`/${locale}${tile.href}`}
+            className="flex h-full flex-col gap-0.5 rounded-2xl border border-hairline bg-sheet px-4 py-3 hover:border-rule"
+          >
+            <span className="text-xs text-ink-soft">{tile.label}</span>
+            <span className={`font-bold tracking-tight ${tile.text ? "line-clamp-2 text-base leading-snug" : "truncate text-xl"}`}>{tile.value}</span>
+            <span className={`text-xs ${tile.alert ? "font-semibold text-cinnabar" : "text-ink-soft"}`}>{tile.note}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function HabitsToday() {
-  const [dict, locale, { supabase, today }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
-  const habits = await getHabitsWithStats(supabase, today);
+  const [dict, locale, { today }, habits] = await Promise.all([getDictionary(), getLocale(), getSession(), activeHabits()]);
   if (!habits.length) return <Empty>{dict.overview.habitsEmpty}</Empty>;
+  const days = stripDays(today, 7, intlLocale(locale));
 
   return (
     <ul className="flex flex-col gap-5">
       {habits.map((h) => (
-        <li key={h.id} className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="font-medium">{h.name}</p>
-            {h.daily ? (
-              <p className={`num text-sm font-semibold ${h.streak ? "text-cinnabar" : "text-ink-soft"}`}>
-                {fill(dict.habits.streak, { n: h.streak })}
-              </p>
-            ) : (
-              <p className={`num text-sm font-semibold ${h.thisWeek >= h.weekly_target ? "text-cinnabar" : "text-ink-soft"}`}>
-                {fill(dict.habits.thisWeek, { done: h.thisWeek, target: h.weekly_target })}
-              </p>
-            )}
-          </div>
-          <HabitStrip habitId={h.id} habitName={h.name} logged={h.logged} today={today} days={7} intl={intlLocale(locale)} t={dict.habits} />
+        <li key={h.id}>
+          <HabitTracker
+            variant="compact"
+            habit={{ id: h.id, name: h.name, weekly_target: h.weekly_target }}
+            logged={[...h.logged]}
+            today={today}
+            days={days}
+            t={dict.habits}
+          />
         </li>
       ))}
     </ul>
@@ -105,44 +195,30 @@ async function HabitsToday() {
 }
 
 async function TasksToday() {
-  const [dict, locale, { supabase, today }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
-  const { data: tasks } = await supabase
-    .from("tasks")
-    .select("*")
-    .eq("done", false)
-    .lte("due_date", today)
-    .order("due_date")
-    .order("priority");
-
-  if (!tasks?.length) return <Empty>{dict.overview.tasksTodayEmpty}</Empty>;
-  const overdue = tasks.filter((t) => t.due_date && t.due_date < today).length;
+  const [dict, locale, { today }, tasks] = await Promise.all([getDictionary(), getLocale(), getSession(), dueTasks()]);
+  if (!tasks.length) return <Empty>{dict.overview.tasksTodayEmpty}</Empty>;
 
   return (
-    <>
-      {overdue > 0 && <p className="mb-2 text-sm font-semibold text-cinnabar">{fill(dict.overview.overdue, { n: overdue })}</p>}
-      <ul>
-        {tasks.map((task) => (
-          <TaskRow key={task.id} task={task} today={today} dict={dict} intl={intlLocale(locale)} showDelete={false} />
-        ))}
-      </ul>
-    </>
+    <ul>
+      {tasks.map((task) => (
+        <TaskRow key={task.id} task={task} today={today} t={dict.tasks} common={dict.common} intl={intlLocale(locale)} showDelete={false} />
+      ))}
+    </ul>
   );
 }
 
 async function MonthSpending() {
-  const [dict, locale, { supabase, today, baseCurrency }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
+  const [dict, locale, { baseCurrency }, summary] = await Promise.all([getDictionary(), getLocale(), getSession(), monthSummary()]);
   const intl = intlLocale(locale);
-  const [{ data: rows }, { rates }] = await Promise.all([
-    supabase.from("expenses").select("*").gte("spent_on", monthWindows(today).lastMonth).lte("spent_on", today),
-    getRates(baseCurrency),
-  ]);
-  const summary = summarize(rows ?? [], today, baseCurrency, rates);
+  const total = formatMoney(summary.total, baseCurrency, intl);
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-3xl font-bold tracking-tight">{formatMoney(summary.total, baseCurrency, intl)}</p>
+        {/* Long amounts (thousands of CNY, VND…) step down so they stay inside the card */}
+        <p className={`${total.length > 9 ? "text-2xl" : "text-3xl"} font-bold tracking-tight break-words`}>{total}</p>
         <p className="text-sm text-ink-soft">{fill(dict.overview.expensesCount, { n: summary.count })}</p>
+        {!summary.live && <p className="mt-1 text-xs text-ink-soft">{dict.expenses.ratesOffline}</p>}
       </div>
       {summary.categories.length > 0 && (
         <CategoryBars data={summary.categories} labels={dict.expenses.categories} columns={dict.expenses.columns} currency={baseCurrency} intl={intl} limit={4} />
@@ -184,16 +260,7 @@ async function GoalsSummary() {
 }
 
 async function UpcomingEvents() {
-  const [dict, locale, { supabase, today }] = await Promise.all([getDictionary(), getLocale(), getSession()]);
-  const { data: events } = await supabase
-    .from("events")
-    .select("*")
-    .gte("date", today)
-    .lte("date", addDays(today, 30))
-    .order("date")
-    .order("start_time", { nullsFirst: true })
-    .limit(5);
-
-  if (!events?.length) return <Empty>{dict.overview.upcomingEmpty}</Empty>;
+  const [dict, locale, { today }, events] = await Promise.all([getDictionary(), getLocale(), getSession(), nextEvents()]);
+  if (!events.length) return <Empty>{dict.overview.upcomingEmpty}</Empty>;
   return <Upcoming events={events} tasks={[]} today={today} intl={intlLocale(locale)} t={dict.calendar} locale={locale} limit={5} />;
 }

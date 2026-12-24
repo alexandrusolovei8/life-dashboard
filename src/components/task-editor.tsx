@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { updateTask } from "@/app/[lang]/(app)/tasks/actions";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { addDays } from "@/lib/dates";
 import type { Task } from "@/lib/supabase/database.types";
+import { ActionForm } from "./action-form";
+import { Modal } from "./modal";
+import { SubmitButton } from "./submit-button";
 
 /**
  * Edit a task in a dialog: title, due date (with quick picks) and priority.
@@ -27,7 +30,6 @@ export function TaskEditor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [due, setDue] = useState(task.due_date ?? "");
-  const [pending, startTransition] = useTransition();
 
   const open = () => {
     setDue(task.due_date ?? "");
@@ -55,24 +57,8 @@ export function TaskEditor({
         <Pencil aria-hidden size={16} />
       </button>
 
-      <dialog
-        ref={dialog}
-        aria-labelledby={`edit-${task.id}`}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-rule bg-sheet p-0 text-ink backdrop:bg-ink/40"
-        onClick={(e) => {
-          // Clicking the backdrop closes the dialog
-          if (e.target === dialog.current) dialog.current?.close();
-        }}
-      >
-        <form
-          className="flex flex-col gap-4 p-5"
-          action={(formData) =>
-            startTransition(async () => {
-              await updateTask(task.id, formData);
-              dialog.current?.close();
-            })
-          }
-        >
+      <Modal ref={dialog} labelledBy={`edit-${task.id}`}>
+        <ActionForm action={updateTask.bind(null, task.id)} reset={false} onSuccess={() => dialog.current?.close()} className="flex flex-col gap-4">
           <h2 id={`edit-${task.id}`} className="text-lg font-semibold tracking-tight">
             {t.edit}
           </h2>
@@ -101,7 +87,7 @@ export function TaskEditor({
                   type="button"
                   onClick={() => setDue(value)}
                   aria-pressed={due === value}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`min-h-11 rounded-full border px-3 py-1 text-xs sm:min-h-8 font-medium transition-colors ${
                     due === value ? "border-ink bg-ink text-paper" : "border-rule text-ink-soft hover:border-ink hover:text-ink"
                   }`}
                 >
@@ -126,12 +112,10 @@ export function TaskEditor({
             <button type="button" className="btn-quiet" onClick={() => dialog.current?.close()}>
               {t.cancel}
             </button>
-            <button type="submit" className="btn" disabled={pending} aria-busy={pending}>
-              {saveLabel}
-            </button>
+            <SubmitButton>{saveLabel}</SubmitButton>
           </div>
-        </form>
-      </dialog>
+        </ActionForm>
+      </Modal>
     </>
   );
 }
